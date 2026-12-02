@@ -138,6 +138,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
   
   // Palettenschein-Abfrage vor dem Drucken
   showPalettenscheinModal: boolean = false;
+  hidePricesOnPrint: boolean = false;
   isPrintingOrder: boolean = false; // Zwischenspeichern + Drucken läuft
 
   // Order confirmation modal properties
@@ -6812,6 +6813,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.hidePricesOnPrint = false;
     this.showPalettenscheinModal = true;
   }
 
@@ -6842,10 +6844,12 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
     }
 
     this.isPrintingOrder = true;
+    const hidePrices = this.hidePricesOnPrint;
     try {
       const orderId = await this.saveOrderAsOpenBeforePrint();
       this.showPalettenscheinModal = false;
-      await this.generateOrderPDFInternal(includePalettenschein, orderId);
+      this.hidePricesOnPrint = false;
+      await this.generateOrderPDFInternal(includePalettenschein, orderId, hidePrices);
       await this.enterEditModeAfterPrint(orderId);
     } catch (error: any) {
       console.error('❌ [PRINT-ORDER] Speichern vor Druck fehlgeschlagen:', error);
@@ -7002,7 +7006,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
   }
 
   /** Druckt über denselben Service wie die Bestellübersicht. */
-  private async generateOrderPDFInternal(includePalettenschein: boolean = false, orderId?: number | null): Promise<void> {
+  private async generateOrderPDFInternal(includePalettenschein: boolean = false, orderId?: number | null, hidePrices: boolean = false): Promise<void> {
     if (!orderId) {
       alert('Keine Bestellnummer vorhanden. Druck abgebrochen.');
       return;
@@ -7074,6 +7078,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
         customerNameByNumber,
         customersByNumber,
         allArtikels: this.globalArtikels || [],
+        hidePrices,
       });
       console.log('✅ [PRINT-ORDER] PDF über KommissionierungPdfService erzeugt (#' + orderId + ')');
     } catch (error) {

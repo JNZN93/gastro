@@ -7597,6 +7597,31 @@
         }
       }
     }
+
+    .hide-prices-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 16px;
+      padding: 12px 14px;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      background: #fff;
+      text-align: left;
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1.4;
+      color: #1f2937;
+
+      input {
+        margin-top: 2px;
+        width: 16px;
+        height: 16px;
+        flex: 0 0 auto;
+        accent-color: #2563eb;
+        cursor: pointer;
+      }
+    }
   }
 
   .palettenschein-modal-footer {

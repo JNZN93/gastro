@@ -32,12 +32,16 @@ export interface KommissionierungPdfContext {
   customerNameByNumber: Record<string, string>;
   customersByNumber: Record<string, any>;
   allArtikels: any[];
+  /** Preise als "__" drucken, damit sie handschriftlich eingetragen werden können. */
+  hidePrices?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
 export class KommissionierungPdfService {
   async generate(order: KommissionierungPdfOrder, includePalettenschein: boolean, context: KommissionierungPdfContext): Promise<void> {
     const doc = new jsPDF();
+    const hidePrices = context.hidePrices === true;
+    const blankPrice = '__';
     let pageCount = 1;
     let totalPages = 1; // Wird später berechnet
 
@@ -357,21 +361,22 @@ export class KommissionierungPdfService {
       
       doc.text(product.product_article_number, col4, currentY + 6);
       
-      // Preis anzeigen (kundenspezifisch oder normal)
+      // Preis anzeigen (kundenspezifisch oder normal), oder leer zum handschriftlichen Eintragen
       const displayPrice = product.different_price || product.price;
-      const priceText = parseFloat(displayPrice).toFixed(2) + ' €';
+      const priceText = hidePrices ? blankPrice : parseFloat(displayPrice).toFixed(2) + ' €';
       doc.text(priceText, col5, currentY + 6);
       
       // Gesamtpreis für diesen Artikel
       const itemTotal = parseFloat(displayPrice) * product.quantity;
-      doc.text(itemTotal.toFixed(2) + ' €', col6, currentY + 6);
+      const totalText = hidePrices ? blankPrice : itemTotal.toFixed(2) + ' €';
+      doc.text(totalText, col6, currentY + 6);
 
       // Verwende die dynamische Zeilenhöhe
       currentY += lineHeight;
     });
 
     // Moderne Gesamtbetrag-Sektion
-    if (order.total_price) {
+    if (order.total_price || hidePrices) {
       currentY += 10;
       
       // Rahmen für Gesamtbetrag mit modernem Design
@@ -386,7 +391,7 @@ export class KommissionierungPdfService {
       doc.setTextColor(colors.dark[0], colors.dark[1], colors.dark[2]);
       
       // Nettobetrag berechnen (total_price ist bereits Netto)
-      const netPrice = parseFloat(order.total_price);
+      const netPrice = parseFloat(order.total_price || '0');
       
       // Bruttobetrag berechnen (alle Artikel summieren mit MwSt)
       const grossPrice = this.getOrderTotalGross(order);
@@ -395,11 +400,10 @@ export class KommissionierungPdfService {
       const leftMargin = 25;
       const rightMargin = 120;
       
-      // Nettobetrag links
-      doc.text('Nettobetrag: ' + netPrice.toFixed(2) + ' €', leftMargin, currentY + 10);
-      
-      // Bruttobetrag rechts
-      doc.text('Bruttobetrag: ' + grossPrice.toFixed(2) + ' €', rightMargin, currentY + 10);
+      const netText = hidePrices ? 'Nettobetrag: ' + blankPrice : 'Nettobetrag: ' + netPrice.toFixed(2) + ' €';
+      const grossText = hidePrices ? 'Bruttobetrag: ' + blankPrice : 'Bruttobetrag: ' + grossPrice.toFixed(2) + ' €';
+      doc.text(netText, leftMargin, currentY + 10);
+      doc.text(grossText, rightMargin, currentY + 10);
       
       currentY += 25;
     }

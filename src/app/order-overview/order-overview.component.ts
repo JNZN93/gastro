@@ -116,6 +116,7 @@ export class OrderOverviewComponent implements OnInit {
 
   // Palettenschein-Abfrage vor dem Drucken
   showPalettenscheinModal = false;
+  hidePricesOnPrint = false;
   orderToPrint: Order | null = null;
   
   // Mapping Kundennummer -> Kundenname
@@ -517,6 +518,7 @@ export class OrderOverviewComponent implements OnInit {
   /** Öffnet die Abfrage, ob zusätzlich ein Palettenschein gedruckt werden soll. */
   openPalettenscheinPrompt(order: Order): void {
     this.orderToPrint = order;
+    this.hidePricesOnPrint = false;
     this.showPalettenscheinModal = true;
   }
 
@@ -530,18 +532,22 @@ export class OrderOverviewComponent implements OnInit {
   confirmPrintWithoutPalettenschein(): void {
     if (!this.orderToPrint) return;
     const order = this.orderToPrint;
+    const hidePrices = this.hidePricesOnPrint;
     this.showPalettenscheinModal = false;
     this.orderToPrint = null;
-    this.generatePdf(order, false);
+    this.hidePricesOnPrint = false;
+    this.generatePdf(order, false, hidePrices);
   }
 
   /** Druckt Lieferschein + Palettenschein. */
   confirmPrintWithPalettenschein(): void {
     if (!this.orderToPrint) return;
     const order = this.orderToPrint;
+    const hidePrices = this.hidePricesOnPrint;
     this.showPalettenscheinModal = false;
     this.orderToPrint = null;
-    this.generatePdf(order, true);
+    this.hidePricesOnPrint = false;
+    this.generatePdf(order, true, hidePrices);
   }
 
   /** Erst aktuelle Bestellung inkl. Items laden, dann Bearbeiten ausführen. */
@@ -597,11 +603,12 @@ export class OrderOverviewComponent implements OnInit {
     return pickingChangeHintsForArticle(this.pickingChanges, item.product_article_number);
   }
 
-  generatePdf(order: Order, includePalettenschein: boolean = false) {
+  generatePdf(order: Order, includePalettenschein: boolean = false, hidePrices: boolean = false) {
     void this.kommissionierungPdfService.generate(order, includePalettenschein, {
       customerNameByNumber: this.customerNameByNumber,
       customersByNumber: this.customersByNumber,
       allArtikels: this.allArtikels,
+      hidePrices,
     }).catch((error) => {
       console.error('PDF-Erstellung fehlgeschlagen:', error);
       alert('Fehler bei der PDF-Generierung. Bitte versuchen Sie es erneut.');
