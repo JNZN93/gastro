@@ -47,8 +47,39 @@
     </div>
   </div>
 
+  <div class="quota-row">
+    <div class="quota-summary">
+      <span>Urlaub {{ year }}: <strong>{{ usedPaidVacationYear }}</strong> / {{ effectiveAllowance }}</span>
+      <span class="quota-detail">
+        Soll {{ employee.annualVacationDays }}
+        @if (carryoverDays > 0) {
+          + {{ carryoverDays }} Vorjahr
+        }
+        · {{ remainingPaidVacation }} übrig
+      </span>
+    </div>
+    <label class="carryover-field">
+      <span>Resturlaub Vorjahr</span>
+      <input
+        type="number"
+        min="0"
+        step="1"
+        [value]="carryoverDays"
+        (change)="onCarryoverChange($event)"
+        aria-label="Resturlaub aus dem Vorjahr in Tagen"
+      />
+      <span>Tage</span>
+    </label>
+  </div>
+
   @if (selectedAbsenceType === 'paid' && !canAddMorePaidVacation) {
-    <p class="quota-warning">Jahreskontingent für Urlaub erreicht.</p>
+    <p class="quota-warning">
+      @if (carryoverDays > 0) {
+        Kontingent erreicht ({{ employee.annualVacationDays }} Soll + {{ carryoverDays }} Resturlaub Vorjahr).
+      } @else {
+        Soll-Urlaubstage sind verplant. Resturlaub aus dem Vorjahr kann oben ergänzt werden.
+      }
+    </p>
   }
 
   @if (!collapsible || expanded) {

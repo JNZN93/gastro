@@ -2,6 +2,9 @@
 
 <mat-dialog-content>
   <p class="date-label">{{ dateLabel }}</p>
+  @if (quotaMessage) {
+    <p class="quota-message">{{ quotaMessage }}</p>
+  }
 
   <form [formGroup]="form" class="day-form">
     <mat-form-field appearance="outline">

@@ -20,6 +20,7 @@ import { AbsenceDayResult, AbsenceType } from '../../models/vacation.model';
 import { ABSENCE_REPOSITORY, AbsenceRepository } from '../../repositories/absence.repository';
 import { SCHEDULE_REPOSITORY, ScheduleRepository } from '../../repositories/schedule.repository';
 import { HolidayService } from '../../services/holiday.service';
+import { VacationService } from '../../services/vacation.service';
 
 export interface AbsenceCalendarDay {
   date: Date;
@@ -59,6 +60,7 @@ export class AbsenceCalendarComponent implements OnChanges {
     @Inject(ABSENCE_REPOSITORY) private readonly absenceRepo: AbsenceRepository,
     @Inject(SCHEDULE_REPOSITORY) private readonly scheduleRepo: ScheduleRepository,
     private readonly holidayService: HolidayService,
+    private readonly vacationService: VacationService,
     private readonly snackBar: MatSnackBar,
     private readonly cdr: ChangeDetectorRef
   ) {}
@@ -69,9 +71,38 @@ export class AbsenceCalendarComponent implements OnChanges {
     }
   }
 
+  get carryoverDays(): number {
+    return this.vacationService.getCarryoverVacationDays(this.employee.id, this.year);
+  }
+
+  get usedPaidVacationYear(): number {
+    return this.absenceRepo.getUsedPaidVacationDaysForYear(this.employee.id, this.year);
+  }
+
+  get effectiveAllowance(): number {
+    return this.vacationService.getEffectivePaidVacationAllowance(
+      this.employee.id,
+      this.year,
+      this.employee.annualVacationDays
+    );
+  }
+
+  get remainingPaidVacation(): number {
+    return Math.max(0, this.effectiveAllowance - this.usedPaidVacationYear);
+  }
+
   get canAddMorePaidVacation(): boolean {
-    const used = this.absenceRepo.getUsedPaidVacationDaysForYear(this.employee.id, this.year);
-    return used < this.employee.annualVacationDays;
+    return this.usedPaidVacationYear < this.effectiveAllowance;
+  }
+
+  onCarryoverChange(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const parsed = Number(input.value);
+    const days = Number.isFinite(parsed) ? Math.max(0, Math.round(parsed)) : 0;
+    input.value = String(days);
+    this.vacationService.setCarryoverVacationDays(this.employee.id, this.year, days);
+    this.absenceChanged.emit();
+    this.cdr.markForCheck();
   }
 
   get absenceSummary(): string {
@@ -105,7 +136,7 @@ export class AbsenceCalendarComponent implements OnChanges {
     }
 
     if (this.selectedAbsenceType === 'paid' && !this.canAddMorePaidVacation && day.absenceType !== 'paid') {
-      this.showMessage('Kein bezahlter Urlaub mehr verfügbar. Jahreskontingent erreicht.');
+      this.showMessage(this.vacationService.paidVacationBlockedMessage(this.employee.id, this.year));
       return;
     }
 
@@ -125,12 +156,12 @@ export class AbsenceCalendarComponent implements OnChanges {
         this.employee.id,
         day.date,
         this.selectedAbsenceType,
-        this.employee.annualVacationDays
+        this.effectiveAllowance
       );
     }
 
     if (result.action === 'blocked') {
-      this.showMessage('Kein bezahlter Urlaub mehr verfügbar. Jahreskontingent erreicht.');
+      this.showMessage(this.vacationService.paidVacationBlockedMessage(this.employee.id, this.year));
       return;
     }
 
@@ -176,7 +207,9 @@ export class AbsenceCalendarComponent implements OnChanges {
       return 'Sonntag';
     }
     if (this.selectedAbsenceType === 'paid' && !this.canAddMorePaidVacation) {
-      return 'Jahreskontingent für Urlaub erreicht';
+      return this.carryoverDays > 0
+        ? 'Soll-Urlaub und Resturlaub aus dem Vorjahr sind verplant'
+        : 'Soll-Urlaubstage sind verplant. Resturlaub aus dem Vorjahr kann ergänzt werden';
     }
     return this.selectedAbsenceType === 'paid'
       ? 'Klicken für Urlaub'

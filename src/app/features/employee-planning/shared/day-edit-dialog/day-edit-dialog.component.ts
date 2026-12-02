@@ -10,6 +10,7 @@ import { Employee } from '../../models/employee.model';
 import { EmployeeSchedule, WorkDay } from '../../models/schedule.model';
 import { AbsenceType } from '../../models/vacation.model';
 import { SCHEDULE_REPOSITORY, ScheduleRepository } from '../../repositories/schedule.repository';
+import { VacationService } from '../../services/vacation.service';
 
 export interface DayEditDialogData {
   employee: Employee;
@@ -40,11 +41,13 @@ export interface DayEditDialogResult {
 export class DayEditDialogComponent {
   form: FormGroup;
   readonly dateLabel: string;
+  quotaMessage = '';
 
   constructor(
     private readonly fb: FormBuilder,
     private readonly dialogRef: MatDialogRef<DayEditDialogComponent, DayEditDialogResult>,
     @Inject(SCHEDULE_REPOSITORY) private readonly scheduleRepo: ScheduleRepository,
+    private readonly vacationService: VacationService,
     @Inject(MAT_DIALOG_DATA) public readonly data: DayEditDialogData
   ) {
     const { day, employee } = data;
@@ -120,8 +123,14 @@ export class DayEditDialogComponent {
     );
 
     if (result.action === 'blocked') {
+      this.quotaMessage = this.vacationService.paidVacationBlockedMessage(
+        this.data.employee.id,
+        this.data.day.date.getFullYear()
+      );
       return;
     }
+
+    this.quotaMessage = '';
 
     let schedule = this.scheduleRepo.getSchedule(
       this.data.employee.id,

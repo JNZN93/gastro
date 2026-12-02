@@ -387,6 +387,15 @@ export class PlanningService {
     return this.saveSchedule({ ...schedule, workDays: enriched });
   }
 
+  /** Soll-Urlaubstage plus hinterlegter Resturlaub aus dem Vorjahr. */
+  private paidVacationAllowance(employee: Employee, date: Date): number {
+    return this.vacationService.getEffectivePaidVacationAllowance(
+      employee.id,
+      date.getFullYear(),
+      employee.annualVacationDays
+    );
+  }
+
   /**
    * Kalender-Klick: gewählte Eintragsart anwenden (Toggle wie in der Urlaubsplanung)
    * und Planung synchronisieren.
@@ -401,7 +410,7 @@ export class PlanningService {
       employee.id,
       date,
       selectedType,
-      employee.annualVacationDays
+      this.paidVacationAllowance(employee, date)
     );
 
     if (result.action === 'blocked' || result.action === 'unchanged') {
@@ -423,7 +432,7 @@ export class PlanningService {
       employee.id,
       date,
       absenceType,
-      employee.annualVacationDays
+      this.paidVacationAllowance(employee, date)
     );
 
     if (result.action === 'blocked' || result.action === 'unchanged') {

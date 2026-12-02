@@ -59,7 +59,12 @@ export class PlanningStatusService {
     }
 
     const usedVacation = this.vacationService.getUsedPaidVacationDaysForYear(employee.id, year);
-    if (usedVacation > employee.annualVacationDays) {
+    const allowance = this.vacationService.getEffectivePaidVacationAllowance(
+      employee.id,
+      year,
+      employee.annualVacationDays
+    );
+    if (usedVacation > allowance) {
       return true;
     }
 

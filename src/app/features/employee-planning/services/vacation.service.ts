@@ -5,6 +5,13 @@ import { WorkDay } from '../models/schedule.model';
 import { HolidayService } from './holiday.service';
 
 const STORAGE_KEY = 'employee-planning:vacations';
+const CARRYOVER_STORAGE_KEY = 'employee-planning:vacation-carryover';
+
+interface VacationCarryoverEntry {
+  employeeId: string;
+  year: number;
+  days: number;
+}
 
 /**
  * Verwaltet bezahlten Urlaub und unbezahltes Arbeitsfrei pro Mitarbeiter.
@@ -12,8 +19,12 @@ const STORAGE_KEY = 'employee-planning:vacations';
 @Injectable({ providedIn: 'root' })
 export class VacationService {
   private readonly vacationsSubject = new BehaviorSubject<VacationEntry[]>(this.loadFromStorage());
+  private readonly carryoverSubject = new BehaviorSubject<VacationCarryoverEntry[]>(
+    this.loadCarryoverFromStorage()
+  );
 
   readonly vacations$: Observable<VacationEntry[]> = this.vacationsSubject.asObservable();
+  readonly carryover$: Observable<VacationCarryoverEntry[]> = this.carryoverSubject.asObservable();
 
   constructor(private readonly holidayService: HolidayService) {}
 
@@ -51,6 +62,42 @@ export class VacationService {
 
   getRemainingPaidVacationDays(employeeId: string, year: number, annualAllowance: number): number {
     return Math.max(0, annualAllowance - this.getUsedPaidVacationDaysForYear(employeeId, year));
+  }
+
+  /** Resturlaub aus dem Vorjahr, der im genannten Jahr zusätzlich zum Soll verplant werden darf. */
+  getCarryoverVacationDays(employeeId: string, year: number): number {
+    const entry = this.carryoverSubject.value.find(
+      (item) => item.employeeId === employeeId && item.year === year
+    );
+    return entry?.days ?? 0;
+  }
+
+  setCarryoverVacationDays(employeeId: string, year: number, days: number): void {
+    const normalized = Number.isFinite(days) ? Math.max(0, Math.round(days)) : 0;
+    const next = this.carryoverSubject.value.filter(
+      (item) => !(item.employeeId === employeeId && item.year === year)
+    );
+    if (normalized > 0) {
+      next.push({ employeeId, year, days: normalized });
+    }
+    this.persistCarryover(next);
+  }
+
+  /** Soll-Urlaubstage plus Resturlaub aus dem Vorjahr. */
+  getEffectivePaidVacationAllowance(
+    employeeId: string,
+    year: number,
+    annualVacationDays: number
+  ): number {
+    const annual = Number.isFinite(annualVacationDays) ? Math.max(0, annualVacationDays) : 0;
+    return annual + this.getCarryoverVacationDays(employeeId, year);
+  }
+
+  paidVacationBlockedMessage(employeeId: string, year: number): string {
+    if (this.getCarryoverVacationDays(employeeId, year) > 0) {
+      return 'Kein bezahlter Urlaub mehr verfügbar. Soll-Urlaub und Resturlaub aus dem Vorjahr sind verplant.';
+    }
+    return 'Kein bezahlter Urlaub mehr verfügbar. Soll-Urlaubstage sind verplant. Resturlaub aus dem Vorjahr kann im Kalender ergänzt werden.';
   }
 
   canAddPaidVacation(employeeId: string, year: number, annualAllowance: number): boolean {
@@ -252,6 +299,39 @@ export class VacationService {
   private persist(vacations: VacationEntry[]): void {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(vacations));
     this.vacationsSubject.next(vacations);
+  }
+
+  private persistCarryover(entries: VacationCarryoverEntry[]): void {
+    localStorage.setItem(CARRYOVER_STORAGE_KEY, JSON.stringify(entries));
+    this.carryoverSubject.next(entries);
+  }
+
+  private loadCarryoverFromStorage(): VacationCarryoverEntry[] {
+    try {
+      const raw = localStorage.getItem(CARRYOVER_STORAGE_KEY);
+      if (!raw) {
+        return [];
+      }
+      const parsed = JSON.parse(raw) as VacationCarryoverEntry[];
+      if (!Array.isArray(parsed)) {
+        return [];
+      }
+      return parsed
+        .filter(
+          (entry) =>
+            typeof entry?.employeeId === 'string' &&
+            Number.isFinite(entry.year) &&
+            Number.isFinite(entry.days)
+        )
+        .map((entry) => ({
+          employeeId: entry.employeeId,
+          year: entry.year,
+          days: Math.max(0, Math.round(entry.days)),
+        }))
+        .filter((entry) => entry.days > 0);
+    } catch {
+      return [];
+    }
   }
 
   private loadFromStorage(): VacationEntry[] {

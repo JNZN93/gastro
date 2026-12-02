@@ -14,6 +14,7 @@ import { Employee } from '../../models/employee.model';
 import { EmployeeSchedule, ScheduleStats, WorkDay } from '../../models/schedule.model';
 import { AbsenceType } from '../../models/vacation.model';
 import { PlanningService } from '../../services/planning.service';
+import { VacationService } from '../../services/vacation.service';
 import { TimeCalculationService } from '../../services/time-calculation.service';
 import { MonthlyHoursCalculatorService } from '../../services/monthly-hours-calculator.service';
 
@@ -70,6 +71,7 @@ export class PlanningTableComponent implements OnChanges, AfterViewInit {
 
   constructor(
     private readonly planningService: PlanningService,
+    private readonly vacationService: VacationService,
     private readonly timeCalculation: TimeCalculationService,
     private readonly monthlyCalculator: MonthlyHoursCalculatorService,
     private readonly snackBar: MatSnackBar
@@ -444,7 +446,9 @@ export class PlanningTableComponent implements OnChanges, AfterViewInit {
 
     if (result.action === 'blocked') {
       select.value = previousValue;
-      this.showMessage('Kein bezahlter Urlaub mehr verfügbar. Jahreskontingent erreicht.');
+      this.showMessage(
+        this.vacationService.paidVacationBlockedMessage(this.employee.id, day.date.getFullYear())
+      );
       return;
     }
 
