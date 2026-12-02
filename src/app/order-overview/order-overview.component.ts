@@ -117,6 +117,7 @@ export class OrderOverviewComponent implements OnInit {
   // Palettenschein-Abfrage vor dem Drucken
   showPalettenscheinModal = false;
   hidePricesOnPrint = false;
+  printAsAngebot = false;
   orderToPrint: Order | null = null;
   
   // Mapping Kundennummer -> Kundenname
@@ -519,6 +520,7 @@ export class OrderOverviewComponent implements OnInit {
   openPalettenscheinPrompt(order: Order): void {
     this.orderToPrint = order;
     this.hidePricesOnPrint = false;
+    this.printAsAngebot = false;
     this.showPalettenscheinModal = true;
   }
 
@@ -533,10 +535,12 @@ export class OrderOverviewComponent implements OnInit {
     if (!this.orderToPrint) return;
     const order = this.orderToPrint;
     const hidePrices = this.hidePricesOnPrint;
+    const asAngebot = this.printAsAngebot;
     this.showPalettenscheinModal = false;
     this.orderToPrint = null;
     this.hidePricesOnPrint = false;
-    this.generatePdf(order, false, hidePrices);
+    this.printAsAngebot = false;
+    this.generatePdf(order, false, hidePrices, asAngebot);
   }
 
   /** Druckt Lieferschein + Palettenschein. */
@@ -544,10 +548,12 @@ export class OrderOverviewComponent implements OnInit {
     if (!this.orderToPrint) return;
     const order = this.orderToPrint;
     const hidePrices = this.hidePricesOnPrint;
+    const asAngebot = this.printAsAngebot;
     this.showPalettenscheinModal = false;
     this.orderToPrint = null;
     this.hidePricesOnPrint = false;
-    this.generatePdf(order, true, hidePrices);
+    this.printAsAngebot = false;
+    this.generatePdf(order, true, hidePrices, asAngebot);
   }
 
   /** Erst aktuelle Bestellung inkl. Items laden, dann Bearbeiten ausführen. */
@@ -603,12 +609,13 @@ export class OrderOverviewComponent implements OnInit {
     return pickingChangeHintsForArticle(this.pickingChanges, item.product_article_number);
   }
 
-  generatePdf(order: Order, includePalettenschein: boolean = false, hidePrices: boolean = false) {
+  generatePdf(order: Order, includePalettenschein: boolean = false, hidePrices: boolean = false, asAngebot: boolean = false) {
     void this.kommissionierungPdfService.generate(order, includePalettenschein, {
       customerNameByNumber: this.customerNameByNumber,
       customersByNumber: this.customersByNumber,
       allArtikels: this.allArtikels,
       hidePrices,
+      asAngebot,
     }).catch((error) => {
       console.error('PDF-Erstellung fehlgeschlagen:', error);
       alert('Fehler bei der PDF-Generierung. Bitte versuchen Sie es erneut.');

@@ -139,6 +139,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
   // Palettenschein-Abfrage vor dem Drucken
   showPalettenscheinModal: boolean = false;
   hidePricesOnPrint: boolean = false;
+  printAsAngebot: boolean = false;
   isPrintingOrder: boolean = false; // Zwischenspeichern + Drucken läuft
 
   // Order confirmation modal properties
@@ -6814,6 +6815,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
     }
 
     this.hidePricesOnPrint = false;
+    this.printAsAngebot = false;
     this.showPalettenscheinModal = true;
   }
 
@@ -6845,11 +6847,13 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
 
     this.isPrintingOrder = true;
     const hidePrices = this.hidePricesOnPrint;
+    const asAngebot = this.printAsAngebot;
     try {
       const orderId = await this.saveOrderAsOpenBeforePrint();
       this.showPalettenscheinModal = false;
       this.hidePricesOnPrint = false;
-      await this.generateOrderPDFInternal(includePalettenschein, orderId, hidePrices);
+      this.printAsAngebot = false;
+      await this.generateOrderPDFInternal(includePalettenschein, orderId, hidePrices, asAngebot);
       await this.enterEditModeAfterPrint(orderId);
     } catch (error: any) {
       console.error('❌ [PRINT-ORDER] Speichern vor Druck fehlgeschlagen:', error);
@@ -7006,7 +7010,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
   }
 
   /** Druckt über denselben Service wie die Bestellübersicht. */
-  private async generateOrderPDFInternal(includePalettenschein: boolean = false, orderId?: number | null, hidePrices: boolean = false): Promise<void> {
+  private async generateOrderPDFInternal(includePalettenschein: boolean = false, orderId?: number | null, hidePrices: boolean = false, asAngebot: boolean = false): Promise<void> {
     if (!orderId) {
       alert('Keine Bestellnummer vorhanden. Druck abgebrochen.');
       return;
@@ -7079,6 +7083,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
         customersByNumber,
         allArtikels: this.globalArtikels || [],
         hidePrices,
+        asAngebot,
       });
       console.log('✅ [PRINT-ORDER] PDF über KommissionierungPdfService erzeugt (#' + orderId + ')');
     } catch (error) {

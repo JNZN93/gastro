@@ -34,6 +34,8 @@ export interface KommissionierungPdfContext {
   allArtikels: any[];
   /** Preise als "__" drucken, damit sie handschriftlich eingetragen werden können. */
   hidePrices?: boolean;
+  /** Nur „ANGEBOT“ drucken, ohne Kundenname, Adresse, Kundennummer und Anmerkung. */
+  asAngebot?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -157,8 +159,9 @@ export class KommissionierungPdfService {
     yPos += cardHeight + 10;
 
     // Kunde Karte mit allen Informationen
-    const customerName = this.getCustomerDisplayName(order, context);
-    const customerNumber = order.customer_number || '';
+    const asAngebot = context.asAngebot === true;
+    const customerName = this.getPrintedCustomerName(order, context);
+    const customerNumber = asAngebot ? '' : (order.customer_number || '');
     
     // Sammle alle Kundeninformationen
     const customerLines: string[] = [];
@@ -168,43 +171,45 @@ export class KommissionierungPdfService {
       customerLines.push(customerNumber);
     }
     
-    // Firmenname/Name
+    // Firmenname/Name, oder nur „ANGEBOT“
     if (customerName) {
       customerLines.push(customerName);
     }
-    
-    // Versuche vollständige Kundendaten zu holen
-    const customerKey = String(customerNumber).trim();
-    const fullCustomer = context.customersByNumber[customerKey];
-    
-    // Namenszusatz (z.B. "Inh. Özlem Özmeneroglu")
-    if (fullCustomer && fullCustomer.name_addition) {
-      customerLines.push(fullCustomer.name_addition);
-    }
-    
-    // Adresse aus vollständigen Kundendaten
-    if (fullCustomer) {
-      if (fullCustomer.street) {
-        customerLines.push(fullCustomer.street);
+
+    if (!asAngebot) {
+      // Versuche vollständige Kundendaten zu holen
+      const customerKey = String(order.customer_number || '').trim();
+      const fullCustomer = context.customersByNumber[customerKey];
+      
+      // Namenszusatz (z.B. "Inh. Özlem Özmeneroglu")
+      if (fullCustomer && fullCustomer.name_addition) {
+        customerLines.push(fullCustomer.name_addition);
       }
       
-      // PLZ und Stadt
-      if (fullCustomer.postal_code || fullCustomer.city) {
-        const cityLine = `${fullCustomer.postal_code || ''} ${fullCustomer.city || ''}`.trim();
-        if (cityLine) {
-          customerLines.push(cityLine);
+      // Adresse aus vollständigen Kundendaten
+      if (fullCustomer) {
+        if (fullCustomer.street) {
+          customerLines.push(fullCustomer.street);
         }
+        
+        // PLZ und Stadt
+        if (fullCustomer.postal_code || fullCustomer.city) {
+          const cityLine = `${fullCustomer.postal_code || ''} ${fullCustomer.city || ''}`.trim();
+          if (cityLine) {
+            customerLines.push(cityLine);
+          }
+        }
+      } else if (order.shipping_address) {
+        // Fallback: Nutze shipping_address wenn vollständige Kundendaten nicht verfügbar sind
+        const addressLines = order.shipping_address.split('\n').filter(line => line.trim());
+        customerLines.push(...addressLines);
       }
-    } else if (order.shipping_address) {
-      // Fallback: Nutze shipping_address wenn vollständige Kundendaten nicht verfügbar sind
-      const addressLines = order.shipping_address.split('\n').filter(line => line.trim());
-      customerLines.push(...addressLines);
-    }
 
-    // Kundenanmerkung (customer_notes) unter "KUNDE" anzeigen, falls vorhanden
-    const customerNotes = (order.customer_notes || '').trim();
-    if (customerNotes) {
-      customerLines.push(`Anmerkung: ${customerNotes}`);
+      // Kundenanmerkung (customer_notes) unter "KUNDE" anzeigen, falls vorhanden
+      const customerNotes = (order.customer_notes || '').trim();
+      if (customerNotes) {
+        customerLines.push(`Anmerkung: ${customerNotes}`);
+      }
     }
     
     // Berechne die Höhe der Karte basierend auf Anzahl der Zeilen
@@ -488,6 +493,13 @@ export class KommissionierungPdfService {
     window.open(pdfUrl, '_blank');
   }
 
+  private getPrintedCustomerName(order: KommissionierungPdfOrder, context: KommissionierungPdfContext): string {
+    if (context.asAngebot === true) {
+      return 'ANGEBOT';
+    }
+    return this.getCustomerDisplayName(order, context);
+  }
+
   private getCustomerDisplayName(order: KommissionierungPdfOrder, context: KommissionierungPdfContext): string {
     const key = String(order.customer_number ?? '').trim();
     if (key) {
@@ -562,7 +574,8 @@ export class KommissionierungPdfService {
     const pageBottomLimit = pageHeight - footerReserve;
     let extraPages = 0;
 
-    const addressForQr = this.getCustomerPostalAddress(order, context);
+    const asAngebot = context.asAngebot === true;
+    const addressForQr = asAngebot ? '' : this.getCustomerPostalAddress(order, context);
     const qrDataUrl = addressForQr ? await this.createAddressQrDataUrl(addressForQr) : null;
 
     // Footer am unteren Seitenrand der aktuellen Seite zeichnen
@@ -704,30 +717,32 @@ export class KommissionierungPdfService {
     yPos += topCardHeight + 10;
 
     // Kunde / Empfänger Karte
-    const customerName = this.getCustomerDisplayName(order, context);
-    const customerNumber = order.customer_number || '';
-    const customerKey = String(customerNumber).trim();
-    const fullCustomer = context.customersByNumber[customerKey];
+    const customerName = this.getPrintedCustomerName(order, context);
+    const customerNumber = asAngebot ? '' : (order.customer_number || '');
+    const customerKey = String(order.customer_number || '').trim();
+    const fullCustomer = asAngebot ? null : context.customersByNumber[customerKey];
 
     // Adress-Zeilen (kleinere Schrift, unter dem Namen)
     const addressLines: string[] = [];
-    if (fullCustomer && fullCustomer.name_addition) {
-      addressLines.push(fullCustomer.name_addition);
-    }
-    if (fullCustomer) {
-      const streetLine = this.formatStreetLine(fullCustomer);
-      if (streetLine) {
-        addressLines.push(streetLine);
+    if (!asAngebot) {
+      if (fullCustomer && fullCustomer.name_addition) {
+        addressLines.push(fullCustomer.name_addition);
       }
-      if (fullCustomer.postal_code || fullCustomer.city) {
-        const cityLine = `${fullCustomer.postal_code || ''} ${fullCustomer.city || ''}`.trim();
-        if (cityLine) {
-          addressLines.push(cityLine);
+      if (fullCustomer) {
+        const streetLine = this.formatStreetLine(fullCustomer);
+        if (streetLine) {
+          addressLines.push(streetLine);
         }
+        if (fullCustomer.postal_code || fullCustomer.city) {
+          const cityLine = `${fullCustomer.postal_code || ''} ${fullCustomer.city || ''}`.trim();
+          if (cityLine) {
+            addressLines.push(cityLine);
+          }
+        }
+      } else if (order.shipping_address) {
+        const fallbackLines = order.shipping_address.split('\n').filter(line => line.trim());
+        addressLines.push(...fallbackLines);
       }
-    } else if (order.shipping_address) {
-      const fallbackLines = order.shipping_address.split('\n').filter(line => line.trim());
-      addressLines.push(...fallbackLines);
     }
 
     const addressFontSize = 14;

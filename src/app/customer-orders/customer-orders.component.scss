@@ -7598,6 +7598,10 @@
       }
     }
 
+    .hide-prices-option + .hide-prices-option {
+      margin-top: 8px;
+    }
+
     .hide-prices-option {
       display: flex;
       align-items: flex-start;
