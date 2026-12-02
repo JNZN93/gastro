@@ -101,7 +101,16 @@ export class UserManagementComponent implements OnInit {
       filtered = filtered.filter(user => user.role === this.roleFilter);
     }
 
-    return filtered;
+    return [...filtered].sort((a, b) => {
+      const aTime = new Date(a.created_at).getTime();
+      const bTime = new Date(b.created_at).getTime();
+      const aValid = Number.isNaN(aTime) ? 0 : aTime;
+      const bValid = Number.isNaN(bTime) ? 0 : bTime;
+      if (bValid !== aValid) {
+        return bValid - aValid;
+      }
+      return b.id - a.id;
+    });
   }
 
   checkUserRole() {
