@@ -273,14 +273,73 @@
         </div>
 
         <div class="form-group">
-          <label for="customer_number">Kundennummer</label>
-          <input 
-            type="text" 
-            id="customer_number" 
-            name="customer_number" 
-            [(ngModel)]="userFormData.customer_number" 
-            class="form-input"
-            placeholder="Externe Kundennummer">
+          <label for="customer_search">Kundennummer</label>
+          <div class="customer-suggest">
+            <input
+              #customerSearchInput
+              type="text"
+              id="customer_search"
+              name="customer_search"
+              [(ngModel)]="customerSearchTerm"
+              class="form-input"
+              placeholder="Name, Nummer, Ort…"
+              autocomplete="off"
+              role="combobox"
+              [attr.aria-expanded]="customerDropdownOpen"
+              (focus)="onCustomerFieldFocus()"
+              (input)="onCustomerFieldInput()"
+              (keydown)="onCustomerSearchKeyDown($event)"
+              (blur)="onCustomerFieldBlur()">
+            @if (customerDropdownOpen) {
+              <div class="customer-dropdown" #customerDropdown>
+                @if (isLoadingCustomers) {
+                  <p class="customer-dropdown-status">Kunden werden geladen...</p>
+                } @else if (customersLoadError) {
+                  <p class="customer-dropdown-status">{{ customersLoadError }}</p>
+                } @else if (visibleCustomers.length === 0) {
+                  <p class="customer-dropdown-status">Keine Kunden gefunden.</p>
+                } @else {
+                  @for (customer of visibleCustomers; track customer.id) {
+                    <button
+                      type="button"
+                      class="customer-option"
+                      [class.selected]="selectedCustomerIndex === $index"
+                      (mousedown)="onCustomerOptionMouseDown($event, customer)">
+                      <span class="picker-customer-number">{{ customer.customer_number }}</span>
+                      <span class="customer-option-text">
+                        <span class="customer-name">{{ customer.last_name_company || 'Kein Name' }}</span>
+                        @if (customer.name_addition || customer.city) {
+                          <span class="customer-address">
+                            @if (customer.name_addition) {
+                              {{ customer.name_addition }}
+                            }
+                            @if (customer.city) {
+                              @if (customer.name_addition) { · }
+                              {{ customer.postal_code }} {{ customer.city }}
+                            }
+                          </span>
+                        }
+                      </span>
+                    </button>
+                  }
+                  @if (hasMoreCustomerSuggestions) {
+                    <p class="customer-dropdown-status">Weitere Treffer, Suche eingrenzen.</p>
+                  }
+                }
+              </div>
+            }
+          </div>
+          @if (linkedCustomer && !customerDropdownOpen) {
+            <p class="selected-customer-hint">
+              {{ linkedCustomer.last_name_company || 'Ohne Name' }}
+              @if (linkedCustomer.city) {
+                <span> · {{ linkedCustomer.postal_code }} {{ linkedCustomer.city }}</span>
+              }
+            </p>
+          }
+          @if (userFormData.customer_number) {
+            <button type="button" class="clear-customer-link" (click)="clearCustomerNumber()">Kundennummer entfernen</button>
+          }
         </div>
 
         <div class="form-group">

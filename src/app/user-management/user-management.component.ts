@@ -1,9 +1,21 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../authentication.service';
 import { UserService, User, UserFormData } from '../user.service';
+import { environment } from '../../environments/environment';
+
+interface CustomerRecord {
+  id: number;
+  customer_number: string;
+  last_name_company?: string;
+  name_addition?: string;
+  street?: string;
+  postal_code?: string;
+  city?: string;
+  email?: string;
+}
 
 @Component({
   selector: 'app-user-management',
@@ -44,6 +56,20 @@ export class UserManagementComponent implements OnInit {
     customer_number: '',
     role: 'user'
   };
+
+  customers: CustomerRecord[] = [];
+  filteredCustomers: CustomerRecord[] = [];
+  customerSearchTerm = '';
+  selectedCustomerIndex = -1;
+  customerDropdownOpen = false;
+  isLoadingCustomers = false;
+  customersLoadError = '';
+  private suggestAllCustomers = false;
+  private ignoreNextCustomerBlur = false;
+  private readonly customerSuggestionLimit = 40;
+
+  @ViewChild('customerSearchInput') customerSearchInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('customerDropdown') customerDropdown?: ElementRef<HTMLElement>;
 
   constructor(
     private router: Router,
@@ -144,12 +170,19 @@ export class UserManagementComponent implements OnInit {
       customer_number: user.customer_number || '',
       role: user.role
     };
+    this.customerSearchTerm = user.customer_number || '';
+    this.customerDropdownOpen = false;
+    this.suggestAllCustomers = false;
+    this.selectedCustomerIndex = -1;
     this.showEditModal = true;
+    this.ensureCustomersLoaded();
   }
 
   closeEditModal() {
     this.showEditModal = false;
     this.editingUser = null;
+    this.customerDropdownOpen = false;
+    this.customerSearchTerm = '';
     this.userFormData = {
       name: '',
       email: '',
@@ -291,6 +324,235 @@ export class UserManagementComponent implements OnInit {
         this.isDeletingUser = false;
       }
     });
+  }
+
+  get linkedCustomer(): CustomerRecord | null {
+    const number = (this.userFormData.customer_number || '').trim();
+    if (!number) {
+      return null;
+    }
+    return this.customers.find((customer) => String(customer.customer_number) === number) ?? null;
+  }
+
+  get visibleCustomers(): CustomerRecord[] {
+    return this.filteredCustomers.slice(0, this.customerSuggestionLimit);
+  }
+
+  get hasMoreCustomerSuggestions(): boolean {
+    return this.filteredCustomers.length > this.visibleCustomers.length;
+  }
+
+  onCustomerFieldFocus(): void {
+    this.customerDropdownOpen = true;
+    this.suggestAllCustomers = true;
+    this.selectedCustomerIndex = -1;
+    this.filteredCustomers = this.customers;
+    this.ensureCustomersLoaded();
+    setTimeout(() => this.customerSearchInput?.nativeElement?.select(), 0);
+  }
+
+  onCustomerFieldInput(): void {
+    this.suggestAllCustomers = false;
+    this.customerDropdownOpen = true;
+    this.filterCustomers();
+  }
+
+  onCustomerFieldBlur(): void {
+    setTimeout(() => {
+      if (this.ignoreNextCustomerBlur) {
+        this.ignoreNextCustomerBlur = false;
+        return;
+      }
+      this.commitCustomerQuery();
+    }, 200);
+  }
+
+  onCustomerOptionMouseDown(event: MouseEvent, customer: CustomerRecord): void {
+    event.preventDefault();
+    this.ignoreNextCustomerBlur = true;
+    this.selectCustomer(customer);
+  }
+
+  clearCustomerNumber(): void {
+    this.userFormData.customer_number = '';
+    this.customerSearchTerm = '';
+    this.customerDropdownOpen = false;
+    this.suggestAllCustomers = false;
+  }
+
+  selectCustomer(customer: CustomerRecord): void {
+    this.userFormData.customer_number = customer.customer_number || '';
+    this.customerSearchTerm = customer.customer_number || '';
+    this.customerDropdownOpen = false;
+    this.suggestAllCustomers = false;
+    this.selectedCustomerIndex = -1;
+  }
+
+  filterCustomers(): void {
+    this.selectedCustomerIndex = -1;
+    const term = this.suggestAllCustomers ? '' : this.customerSearchTerm.trim();
+    if (!term) {
+      this.filteredCustomers = this.customers;
+      return;
+    }
+    this.filteredCustomers = this.customers.filter((customer) => this.customerMatchesSearch(customer, term));
+  }
+
+  onCustomerSearchKeyDown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.customerDropdownOpen = false;
+      this.customerSearchTerm = this.userFormData.customer_number || '';
+      return;
+    }
+
+    if (!this.customerDropdownOpen) {
+      return;
+    }
+
+    const suggestions = this.visibleCustomers;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (suggestions.length === 0) {
+        return;
+      }
+      this.selectedCustomerIndex = this.selectedCustomerIndex < 0
+        ? 0
+        : Math.min(this.selectedCustomerIndex + 1, suggestions.length - 1);
+      this.scrollHighlightedCustomerIntoView();
+      return;
+    }
+
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (suggestions.length === 0) {
+        return;
+      }
+      this.selectedCustomerIndex = this.selectedCustomerIndex <= 0 ? 0 : this.selectedCustomerIndex - 1;
+      this.scrollHighlightedCustomerIntoView();
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      const index = this.selectedCustomerIndex >= 0 ? this.selectedCustomerIndex : 0;
+      if (suggestions[index]) {
+        this.selectCustomer(suggestions[index]);
+      }
+    }
+  }
+
+  private ensureCustomersLoaded(): void {
+    if (this.customers.length > 0 || this.isLoadingCustomers) {
+      return;
+    }
+    this.loadCustomers();
+  }
+
+  private loadCustomers(): void {
+    this.isLoadingCustomers = true;
+    this.customersLoadError = '';
+    const token = localStorage.getItem('token');
+
+    fetch(`${environment.apiUrl}/api/customers`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      }
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Fehler beim Laden der Kunden');
+        }
+        return response.json();
+      })
+      .then((data: CustomerRecord[]) => {
+        this.customers = Array.isArray(data) ? data : [];
+        this.filterCustomers();
+        this.isLoadingCustomers = false;
+      })
+      .catch((error) => {
+        console.error('Fehler beim Laden der Kunden:', error);
+        this.customersLoadError = 'Kunden konnten nicht geladen werden.';
+        this.isLoadingCustomers = false;
+      });
+  }
+
+  private commitCustomerQuery(): void {
+    if (!this.customerDropdownOpen && this.customerSearchTerm === (this.userFormData.customer_number || '')) {
+      return;
+    }
+
+    this.customerDropdownOpen = false;
+    this.suggestAllCustomers = false;
+    this.selectedCustomerIndex = -1;
+
+    const typed = this.customerSearchTerm.trim();
+    const current = (this.userFormData.customer_number || '').trim();
+    if (!typed) {
+      this.userFormData.customer_number = '';
+      this.customerSearchTerm = '';
+      return;
+    }
+
+    const exact = this.customers.find((customer) => String(customer.customer_number) === typed);
+    if (exact) {
+      this.userFormData.customer_number = exact.customer_number;
+      this.customerSearchTerm = exact.customer_number;
+      return;
+    }
+
+    this.customerSearchTerm = current;
+  }
+
+  private scrollHighlightedCustomerIntoView(): void {
+    setTimeout(() => {
+      const option = this.customerDropdown?.nativeElement?.querySelector('.customer-option.selected') as HTMLElement | null;
+      option?.scrollIntoView({ block: 'nearest' });
+    }, 0);
+  }
+
+  private normalizeCustomerSearchTerm(term: string): string {
+    return term
+      .toLowerCase()
+      .trim()
+      .replace(/ä/g, 'ae')
+      .replace(/ö/g, 'oe')
+      .replace(/ü/g, 'ue')
+      .replace(/ß/g, 'ss');
+  }
+
+  private getCustomerSearchFields(customer: CustomerRecord): string[] {
+    return [
+      customer.customer_number,
+      customer.last_name_company,
+      customer.name_addition,
+      customer.street,
+      customer.postal_code,
+      customer.city,
+      customer.email,
+    ]
+      .filter((value) => value !== null && value !== undefined && String(value).trim() !== '')
+      .map((value) => this.normalizeCustomerSearchTerm(String(value)));
+  }
+
+  private customerFieldMatchesToken(field: string, token: string): boolean {
+    if (field.includes(token)) {
+      return true;
+    }
+    const compactField = field.replace(/[\s.\-_/]/g, '');
+    const compactToken = token.replace(/[\s.\-_/]/g, '');
+    return compactToken.length > 0 && compactField.includes(compactToken);
+  }
+
+  private customerMatchesSearch(customer: CustomerRecord, searchTerm: string): boolean {
+    const tokens = this.normalizeCustomerSearchTerm(searchTerm).split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) {
+      return true;
+    }
+    const fields = this.getCustomerSearchFields(customer);
+    return tokens.every((token) => fields.some((field) => this.customerFieldMatchesToken(field, token)));
   }
 
   // Navigation method
