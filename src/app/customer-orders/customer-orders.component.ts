@@ -34,6 +34,12 @@ import {
   needsHaehnkeuleSizeChoice,
   withHaehnkeuleSize,
 } from '../utils/haehnkeule-variant.util';
+import {
+  FreeTextArticleDialogComponent,
+  FreeTextArticleDialogResult,
+  isFreeTextArticle,
+  needsFreeTextArticlePrompt,
+} from './free-text-article-dialog/free-text-article-dialog.component';
 import { PickingChangesPanelComponent } from './picking-changes-panel/picking-changes-panel.component';
 import {
   PickingChangeEntry,
@@ -1059,8 +1065,9 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
                   confidence: orderItem.confidence,
                   match_type: orderItem.match_type
                 };
-                this.addToOrder(new Event('analyze-images'), artikelWithQty);
-                addedCount++;
+                if (this.addToOrder(new Event('analyze-images'), artikelWithQty)) {
+                  addedCount++;
+                }
               } else {
                 console.log(`⚠️ [BILD-UPLOAD] Artikel nicht gefunden für:`, orderItem);
               }
@@ -1083,8 +1090,9 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
               const artikel = this.globalArtikels.find(a => a.article_number === product.article_number);
               if (artikel) {
                 const artikelWithQty = { ...artikel, quantity: Number(product.quantity) || 1 };
-                this.addToOrder(new Event('analyze-images'), artikelWithQty);
-                addedCount++;
+                if (this.addToOrder(new Event('analyze-images'), artikelWithQty)) {
+                  addedCount++;
+                }
               }
             });
           }
@@ -2208,9 +2216,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
   selectArticle() {
     if (this.selectedIndex >= 0 && this.selectedIndex < this.filteredArtikels.length) {
       const selectedArticle = this.filteredArtikels[this.selectedIndex];
-      this.addToOrder(new Event('enter'), selectedArticle);
-      // Only clear search if not in edit mode
-      if (this.editingItemIndex === -1) {
+      if (this.addToOrder(new Event('enter'), selectedArticle) && this.editingItemIndex === -1) {
         this.clearSearch();
       }
     }
@@ -2283,11 +2289,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
         artikel.quantity = quantity;
       }
       
-      // Füge den Artikel zum Auftrag hinzu
-      this.addToOrder(new Event('enter'), artikel);
-      
-      // Nur Suchfeld leeren, wenn nicht im Bearbeitungsmodus
-      if (this.editingItemIndex === -1) {
+      if (this.addToOrder(new Event('enter'), artikel) && this.editingItemIndex === -1) {
         this.clearSearch();
       }
     }
@@ -2310,9 +2312,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
   }
 
   onArticleClick(artikel: any) {
-    this.addToOrder(new Event('click'), artikel);
-    // Only clear search if not in edit mode
-    if (this.editingItemIndex === -1) {
+    if (this.addToOrder(new Event('click'), artikel) && this.editingItemIndex === -1) {
       this.clearSearch();
     }
   }
@@ -2338,9 +2338,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
         );
         
         if (foundInGlobal) {
-          this.addToOrder(new Event('enter'), foundInGlobal);
-          // Leere das Suchfeld nach dem Hinzufügen nur wenn nicht im Bearbeitungsmodus
-          if (this.editingItemIndex === -1) {
+          if (this.addToOrder(new Event('enter'), foundInGlobal) && this.editingItemIndex === -1) {
             this.clearSearch();
             console.log('🧹 [ENTER] Suchfeld geleert (Fallback)');
           }
@@ -2356,9 +2354,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
     if (this.filteredArtikels.length === 1) {
       const singleArticle = this.filteredArtikels[0];
       console.log('✅ [ENTER] Einziger Artikel gefunden, füge hinzu:', singleArticle.article_text);
-      this.addToOrder(new Event('enter'), singleArticle);
-      // Leere das Suchfeld nach dem Hinzufügen nur wenn nicht im Bearbeitungsmodus
-      if (this.editingItemIndex === -1) {
+      if (this.addToOrder(new Event('enter'), singleArticle) && this.editingItemIndex === -1) {
         this.clearSearch();
         console.log('🧹 [ENTER] Suchfeld geleert');
       }
@@ -2378,9 +2374,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
 
     // Füge den ersten gefundenen Artikel hinzu (Fallback)
     const firstArticle = this.filteredArtikels[0];
-    this.addToOrder(new Event('enter'), firstArticle);
-    // Leere das Suchfeld nach dem Hinzufügen nur wenn nicht im Bearbeitungsmodus
-    if (this.editingItemIndex === -1) {
+    if (this.addToOrder(new Event('enter'), firstArticle) && this.editingItemIndex === -1) {
       this.clearSearch();
       console.log('🧹 [ENTER] Suchfeld geleert (Fallback)');
     }
@@ -2752,10 +2746,33 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
     });
   }
 
-  addToOrder(event: Event, artikel: any): void {
+  private promptFreeTextArticle(
+    artikel: any,
+    quantity: number,
+    onConfirm: (result: FreeTextArticleDialogResult) => void
+  ): void {
+    const dialogRef = this.dialog.open(FreeTextArticleDialogComponent, {
+      width: '480px',
+      autoFocus: false,
+      data: {
+        articleNumber: artikel.article_number,
+        articleText: artikel.article_text || '',
+        quantity,
+        unit: artikel.unit
+      }
+    });
+
+    dialogRef.afterClosed().subscribe((result) => {
+      if (result?.articleText) {
+        onConfirm(result);
+      }
+    });
+  }
+
+  addToOrder(event: Event, artikel: any): boolean {
     if (!this.globalService.selectedCustomerForOrders) {
       alert('Bitte wählen Sie zuerst einen Kunden aus.');
-      return;
+      return false;
     }
 
     if (needsHaehnkeuleSizeChoice(artikel)) {
@@ -2766,13 +2783,38 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
         }
         this.addToOrder(event, sized);
       });
-      return;
+      return false;
+    }
+
+    if (needsFreeTextArticlePrompt(artikel)) {
+      let quantity = Number(artikel.quantity);
+      if (!quantity || isNaN(quantity)) {
+        quantity = 1;
+      }
+      this.promptFreeTextArticle(artikel, quantity, (result) => {
+        const customized = {
+          ...artikel,
+          article_text: result.articleText,
+          description: result.articleText,
+          quantity: result.quantity,
+          _freeTextResolved: true
+        };
+        if (this.editingItemIndex === -1) {
+          artikel.quantity = '';
+        }
+        this.addToOrder(event, customized);
+      });
+      return false;
+    }
+
+    if (artikel?._freeTextResolved) {
+      delete artikel._freeTextResolved;
     }
 
     // Check if we're in edit mode
     if (this.editingItemIndex !== -1) {
       this.replaceItem(artikel);
-      return;
+      return true;
     }
 
     if (
@@ -2785,8 +2827,11 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
     // Im Split-Modus: Entscheide basierend auf activeTable, zu welcher Tabelle hinzugefügt wird
     const targetItems = (this.isSplitMode && this.activeTable === 2) ? this.orderItems2 : this.orderItems;
 
+    // Freitext-Artikel (diver7 / diver19%) bleiben eigene Positionen, auch bei gleicher Artikelnummer
+    const alwaysNewPosition = artikel.category === 'PFAND' || artikel.category === 'SCHNELLVERKAUF' || isFreeTextArticle(artikel.article_number);
+
     // Spezielle Behandlung für PFAND und SCHNELLVERKAUF-Kategorien: Immer als neue Position hinzufügen
-    if (artikel.category === 'PFAND' || artikel.category === 'SCHNELLVERKAUF') {
+    if (alwaysNewPosition) {
       const newItem = { 
         ...artikel, 
         quantity: Number(artikel.quantity)
@@ -2921,6 +2966,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
 
     // Scrolle zur letzten Artikel-Position
     this.scrollToLastArticle();
+    return true;
   }
 
   removeFromOrder(index: number): void {
@@ -5426,7 +5472,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
       console.log('   - Globaler Artikel:', artikel);
       console.log('   - Globaler Text:', globalText);
 
-      if (!customerPrice._haehnkeuleResolved && modalText && globalText && modalText !== globalText) {
+      if (!customerPrice._haehnkeuleResolved && !customerPrice._freeTextResolved && !isFreeTextArticle(artikel.article_number) && modalText && globalText && modalText !== globalText) {
         console.warn('⚠️ [ARTICLE-TEXT-MISMATCH] Unterschiedlicher Artikeltext gefunden:', {
           modal: modalText,
           global: globalText,
@@ -5464,12 +5510,28 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
         return;
       }
 
-      const catalogArtikel = customerPrice._haehnkeuleResolved
+      if (!customerPrice._freeTextResolved && isFreeTextArticle(artikel.article_number)) {
+        const rawQuantity = Number(customerPrice.tempQuantity);
+        const quantity = rawQuantity && !isNaN(rawQuantity) ? rawQuantity : 1;
+        this.promptFreeTextArticle(artikel, quantity, (result) => {
+          this.addArticleFromPricesModal({
+            ...customerPrice,
+            tempQuantity: result.quantity,
+            article_text: result.articleText,
+            _freeTextResolved: true
+          });
+        });
+        return;
+      }
+
+      const catalogArtikel = (customerPrice._haehnkeuleResolved || customerPrice._freeTextResolved)
         ? { ...artikel, article_text: customerPrice.article_text, description: customerPrice.article_text }
         : artikel;
 
-      // Verwende die eingegebene Menge oder Standard 1
-      const quantity = customerPrice.tempQuantity && customerPrice.tempQuantity > 0 ? parseInt(customerPrice.tempQuantity) : 1;
+      const rawQuantity = Number(customerPrice.tempQuantity);
+      const quantity = customerPrice._freeTextResolved
+        ? (Number.isFinite(rawQuantity) && rawQuantity !== 0 ? rawQuantity : 1)
+        : (customerPrice.tempQuantity && customerPrice.tempQuantity > 0 ? parseInt(customerPrice.tempQuantity, 10) : 1);
       
       // Erstelle einen neuen Auftrag-Artikel mit den kundenspezifischen Preisen
       const orderItem = {
@@ -5483,7 +5545,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
       this.normalizeItemPrice(orderItem);
       
       // Spezielle Behandlung für PFAND und SCHNELLVERKAUF-Kategorien: Immer als neue Position hinzufügen
-      if (artikel.category === 'PFAND' || artikel.category === 'SCHNELLVERKAUF') {
+      if (artikel.category === 'PFAND' || artikel.category === 'SCHNELLVERKAUF' || isFreeTextArticle(artikel.article_number)) {
         this.orderItems.push(orderItem);
       } else {
         // Normale Behandlung für alle anderen Kategorien: Summieren wenn gleiche Artikelnummer

@@ -1,0 +1,25 @@
+<h2 mat-dialog-title>Artikeltext bearbeiten</h2>
+<mat-dialog-content>
+  <p class="article-meta">Art.-Nr. {{ data.articleNumber }}</p>
+  <label class="field">
+    <span>Artikeltext</span>
+    <textarea
+      #textInput
+      rows="3"
+      [(ngModel)]="articleText"
+      (keydown)="onTextKeydown($event)"
+      placeholder="Artikeltext eingeben"></textarea>
+  </label>
+  <label class="field quantity-field">
+    <span>Menge{{ data.unit ? ' (' + data.unit + ')' : '' }}</span>
+    <input
+      type="number"
+      step="any"
+      [(ngModel)]="quantity"
+      (keydown.enter)="confirm()">
+  </label>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="cancel()">Abbrechen</button>
+  <button mat-flat-button color="primary" type="button" (click)="confirm()" [disabled]="!canConfirm">Übernehmen</button>
+</mat-dialog-actions>
