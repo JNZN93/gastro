@@ -60,6 +60,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
   @ViewChild('customerSearchInput') customerSearchInput?: ElementRef<HTMLInputElement>;
   @ViewChild('customersGrid') customersGrid?: ElementRef<HTMLElement>;
   @ViewChild('articlesDropdown') articlesDropdown!: any;
+  @ViewChild('mobileArticlesDropdown') mobileArticlesDropdown?: ElementRef<HTMLElement>;
   @ViewChild('articlePricesSearchInput') articlePricesSearchInput?: ElementRef<HTMLInputElement>;
   @ViewChild('mobileArticlePricesSearchInput') mobileArticlePricesSearchInput?: ElementRef<HTMLInputElement>;
   @ViewChild('articlePricesTableContainer') articlePricesTableContainer?: ElementRef<HTMLElement>;
@@ -209,8 +210,11 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
     }
   }
   
-  // Mobile Tab properties
+  // Mobile: Preise und weitere Aktionen als Flächen, nicht als Tabs
   activeTab: 'search' | 'order' | 'prices' = 'search';
+  mobilePricesOpen = false;
+  mobileMoreOpen = false;
+  expandedOrderIndex = -1;
   
   // Neue Properties für Datumsfelder (Standard: heutiges Datum)
   orderDate: string = '';
@@ -1697,8 +1701,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
       console.log('✅ [LOAD-ORDER-DATA] Bestellartikel erfolgreich geladen');
     }
     
-    // Wechsle zum Auftrag-Tab bei mobiler Ansicht
-    if (window.innerWidth <= 768) {
+    if (this.isMobileOrTabletView()) {
       this.setActiveTab('order');
     }
     
@@ -2153,12 +2156,19 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
     }
   }
 
+  private visibleArticlesDropdown(): HTMLElement | null {
+    if (this.isMobileOrTabletView() && this.mobileArticlesDropdown?.nativeElement) {
+      return this.mobileArticlesDropdown.nativeElement;
+    }
+    return this.articlesDropdown?.nativeElement ?? null;
+  }
+
   scrollToSelectedItem() {
     // Warte kurz, damit Angular die DOM-Änderungen verarbeitet hat
     setTimeout(() => {
-      if (this.articlesDropdown && this.selectedIndex >= 0) {
-        const dropdownElement = this.articlesDropdown.nativeElement;
-        const selectedElement = dropdownElement.querySelector(`.article-dropdown-item:nth-child(${this.selectedIndex + 1})`);
+      const dropdownElement = this.visibleArticlesDropdown();
+      if (dropdownElement && this.selectedIndex >= 0) {
+        const selectedElement = dropdownElement.querySelector(`.article-dropdown-item:nth-child(${this.selectedIndex + 1}), .m-result:nth-child(${this.selectedIndex + 1})`);
         
         if (selectedElement) {
           // Scroll zum ausgewählten Element mit sanfter Animation
@@ -2175,6 +2185,11 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
   scrollToLastArticle() {
     // Warte kurz, damit Angular die DOM-Änderungen verarbeitet hat
     setTimeout(() => {
+      if (this.isMobileOrTabletView()) {
+        const mobileLine = document.querySelector('.m-flow .m-lines .m-line:last-child');
+        mobileLine?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        return;
+      }
       if (this.orderTableContainer && this.orderTableContainer.nativeElement && this.orderItems.length > 0) {
         const container = this.orderTableContainer.nativeElement;
         const tableBody = container.querySelector('tbody');
@@ -2192,14 +2207,12 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
 
   // Hilfsmethode um den Fokus auf das Suchfeld zu setzen
   focusSearchInput(): void {
-    // In mobile and tablet view, automatically switch to search tab
-    if (window.innerWidth <= 768) {
-      this.setActiveTab('search');
+    const isMobile = this.isMobileOrTabletView();
+    if (isMobile) {
+      this.closeMobilePrices();
     }
     
     setTimeout(() => {
-      // Verwende das korrekte Input-Feld basierend auf der Bildschirmgröße
-      const isMobile = window.innerWidth <= 768;
       const targetInput = isMobile ? this.mobileSearchInput : this.searchInput;
       
       if (targetInput && targetInput.nativeElement) {
@@ -2234,8 +2247,8 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
   focusQuantityInput(index: number) {
     // Warte kurz, damit Angular die DOM-Änderungen verarbeitet hat
     setTimeout(() => {
-      if (this.articlesDropdown && index >= 0 && index < this.filteredArtikels.length) {
-        const dropdownElement = this.articlesDropdown.nativeElement;
+      const dropdownElement = this.visibleArticlesDropdown();
+      if (dropdownElement && index >= 0 && index < this.filteredArtikels.length) {
         const quantityInputs = dropdownElement.querySelectorAll('.quantity-input') as NodeListOf<HTMLInputElement>;
         
         if (quantityInputs[index]) {
@@ -2578,12 +2591,13 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
     
     // Explizit Fokus setzen nach dem nächsten Tick
     setTimeout(() => {
-      const inputElement = document.querySelector('.article-name-edit-input') as HTMLInputElement;
+      const inputs = Array.from(document.querySelectorAll('.article-name-edit-input')) as HTMLInputElement[];
+      const inputElement = inputs.find((el) => el.offsetParent !== null) || inputs[0];
       if (inputElement) {
         inputElement.focus();
-        inputElement.select(); // Markiert den gesamten Text
+        inputElement.select();
       }
-    }, 10); // Kurze Verzögerung für bessere Zuverlässigkeit
+    }, 10);
   }
 
   saveArticleName(index: number): void {
@@ -2960,14 +2974,16 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
     // Leere das Suchfeld nach dem Hinzufügen
     this.searchTerm = '';
     this.filteredArtikelData();
-    
-    // Fokussiere zurück auf das Suchfeld in Desktop-Ansicht oder wenn im search Tab in mobile/tablet Ansicht
-    if (!this.isMobileOrTabletView() || (this.isMobileOrTabletView() && this.activeTab === 'search')) {
-      this.focusSearchInput();
-    }
 
-    // Scrolle zur letzten Artikel-Position
-    this.scrollToLastArticle();
+    // Zurück ins Suchfeld, damit der nächste Artikel direkt gesucht werden kann.
+    // Auf dem Handy bleibt die Ansicht an der Suche; die Auftragsliste scrollt nicht mit.
+    if (this.isMobileOrTabletView()) {
+      this.activeTab = 'search';
+    }
+    this.focusSearchInput();
+    if (!this.isMobileOrTabletView()) {
+      this.scrollToLastArticle();
+    }
     return true;
   }
 
@@ -6488,19 +6504,48 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
     }
   }
 
-  // Mobile Tab methods
   setActiveTab(tab: 'search' | 'order' | 'prices'): void {
     if (tab === 'prices' && !this.globalService.selectedCustomerForOrders) {
-      return; // Don't allow switching to prices tab if no customer is selected
+      return;
     }
-    
+
     this.activeTab = tab;
-    
+    this.mobilePricesOpen = tab === 'prices';
+
     if (tab === 'prices') {
+      this.mobileMoreOpen = false;
       this.articlePricesSearchTerm = '';
       this.selectedArticlePriceIndex = -1;
       this.filterArticlePrices();
     }
+  }
+
+  openMobilePrices(): void {
+    this.setActiveTab('prices');
+  }
+
+  closeMobilePrices(): void {
+    this.mobilePricesOpen = false;
+    if (this.activeTab === 'prices') {
+      this.activeTab = 'search';
+    }
+  }
+
+  toggleMobileMore(): void {
+    this.mobileMoreOpen = !this.mobileMoreOpen;
+  }
+
+  toggleOrderDetails(index: number): void {
+    this.expandedOrderIndex = this.expandedOrderIndex === index ? -1 : index;
+  }
+
+  adjustItemQuantity(item: any, delta: number): void {
+    const current = Number(item.quantity);
+    const base = Number.isFinite(current) ? current : 0;
+    const next = Math.round((base + delta) * 1000) / 1000;
+    item.quantity = next >= 0.001 ? next : 0.001;
+    this.onQuantityInput(item);
+    this.updateItemTotal(item);
   }
 
   // Advanced method: Add unique PFAND association with parent reference

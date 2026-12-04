@@ -648,486 +648,411 @@
       </div>
     </div>
 
-    <!-- Mobile Ansicht mit Tabs -->
-    <div class="mobile-view">
-      <!-- Kunden-Header für Mobile -->
+    <!-- Mobile Ansicht: ein Ablauf, keine Tabs -->
+    <div class="mobile-view m-flow">
       @if (globalService.selectedCustomerForOrders) {
-      <div class="mobile-customer-header" [class.prices-tab-active]="activeTab === 'prices'">
-        <div class="customer-info">
-          <div class="company-name-container">
-            <h3>
-              {{ globalService.selectedCustomerForOrders.last_name_company || globalService.selectedCustomerForOrders.customer_number }}
-            </h3>
+        <div class="m-customer">
+          <div class="m-customer-main">
+            <div class="m-customer-text">
+              <strong>{{ globalService.selectedCustomerForOrders.last_name_company || globalService.selectedCustomerForOrders.customer_number }}</strong>
+              @if (globalService.selectedCustomerForOrders.name_addition) {
+                <span>{{ globalService.selectedCustomerForOrders.name_addition }}</span>
+              }
+            </div>
+            <div class="m-customer-actions">
+              <button type="button" class="m-icon-btn m-icon-btn-prices" (click)="openMobilePrices()" title="Kundenpreise">
+                <span class="material-icons">sell</span>
+                @if (customerArticlePrices.length > 0) {
+                  <span class="m-count">{{ customerArticlePrices.length }}</span>
+                }
+              </button>
+              <button type="button" class="m-icon-btn" (click)="openCustomerModal()" title="Kunde wechseln">
+                <span class="material-icons">swap_horiz</span>
+              </button>
+              <button type="button" class="m-icon-btn m-icon-btn-danger" (click)="confirmClearSelectedCustomer()" title="Kunde entfernen">
+                <span class="material-icons">close</span>
+              </button>
+            </div>
           </div>
-          @if (globalService.selectedCustomerForOrders.name_addition) {
-            <p class="customer-addition">{{ globalService.selectedCustomerForOrders.name_addition }}</p>
-          }
-        </div>
-        <div class="customer-actions">
           @if (isEditMode && pickingChanges.length > 0) {
             <app-picking-changes-panel [changes]="pickingChanges"></app-picking-changes-panel>
           }
-          <button mat-stroked-button type="button" (click)="openCustomerModal()" class="change-customer-btn">
-            <mat-icon>swap_horiz</mat-icon>
+        </div>
+      } @else {
+        <button type="button" class="m-pick-customer" (click)="openCustomerModal()">
+          <span class="material-icons">person_add</span>
+          <span>
+            <strong>Kunde auswählen</strong>
+            <small>Ohne Kunden kann kein Auftrag angelegt werden</small>
+          </span>
+        </button>
+      }
+
+      <div class="m-search">
+        @if (editingItemIndex !== -1) {
+          <div class="m-editing">
+            <span class="material-icons">edit</span>
+            <span>Ersetze {{ orderItems[editingItemIndex].article_text }}</span>
+            <button type="button" (click)="cancelEditItem()" title="Abbrechen">
+              <span class="material-icons">close</span>
+            </button>
+          </div>
+        }
+        <div class="m-search-row">
+          <div class="m-search-field">
+            <span class="material-icons">search</span>
+            <input #mobileSearchInput
+                   type="text"
+                   [(ngModel)]="searchTerm"
+                   (ngModelChange)="onSearchTermChange($event)"
+                   (keydown)="onSearchKeyDown($event)"
+                   (focus)="onSearchFocus()"
+                   [placeholder]="editingItemIndex !== -1 ? 'Ersatzartikel suchen' : 'Artikel suchen'"
+                   class="m-search-input"
+                   enterkeyhint="search">
+            @if (searchTerm) {
+              <button type="button" class="m-clear" (click)="clearSearch()" title="Suche leeren">
+                <span class="material-icons">close</span>
+              </button>
+            }
+          </div>
+          <button type="button" class="m-tool" (click)="startScanner()" [disabled]="isScanning" title="Barcode scannen">
+            <span class="material-symbols-outlined">barcode</span>
           </button>
-          <button (click)="confirmClearSelectedCustomer()" class="clear-customer-btn">
-            <span class="material-icons">close</span>
+          <button type="button" class="m-tool" (click)="imageInput.click()" [disabled]="isAnalyzingImages" title="Bilder hochladen">
+            <span class="material-icons">photo_camera</span>
+          </button>
+          <button type="button" class="m-tool" (click)="openRecentImagesModal()" title="Zuletzt hochgeladene Bilder">
+            <span class="material-icons">photo_library</span>
           </button>
         </div>
       </div>
-      } @else {
-      <div class="mobile-no-customer">
-        <h3>Auftragserstellung</h3>
-        <button mat-flat-button type="button" (click)="openCustomerModal()" class="select-customer-btn">
-          <mat-icon>people</mat-icon>
-          Kunde auswählen
-        </button>
-      </div>
-      }
 
-      <!-- Mobile Tabs -->
-      <div class="mobile-tabs">
-        <!-- Tab Content -->
-        <div class="tab-content">
-          <!-- Tab 1: Artikel suchen -->
-          <div class="tab-panel" [class.active]="activeTab === 'search'">
-            <div class="mobile-search-section">
-              <div class="search-container">
-                @if (editingItemIndex !== -1) {
-                  <div class="edit-mode-indicator">
-                    <span class="material-icons">edit</span>
-                    <span>Bearbeite: {{ orderItems[editingItemIndex].article_text }}</span>
-                    <button (click)="cancelEditItem()" class="cancel-edit-mode-btn">
-                      <span class="material-icons">close</span>
-                    </button>
-                  </div>
-                }
-                <div class="search-and-scanner-container">
-                  <div class="search-input-wrapper" [class.edit-mode]="editingItemIndex !== -1">
-                    <input #mobileSearchInput 
-                           type="text" 
-                           [(ngModel)]="searchTerm" 
-                           (ngModelChange)="onSearchTermChange($event)" 
-                           (keydown)="onSearchKeyDown($event)"
-                           (focus)="onSearchFocus()"
-                           [placeholder]="editingItemIndex !== -1 ? 'Neuen Artikel suchen...' : 'Artikel suchen...'"
-                           class="search-input">
-                    <button *ngIf="searchTerm" (click)="clearSearch()" class="clear-search">
-                      <span class="material-icons">close</span>
-                    </button>
-                  </div>
-                  <button (click)="startScanner()" [disabled]="isScanning" class="scanner-btn">
-                    <span class="material-symbols-outlined">barcode</span>
-                  </button>
-                  <button (click)="imageInput.click()" class="upload-images-btn" [disabled]="isAnalyzingImages">
-                    <span class="material-icons">cloud_upload</span>
-                  </button>
-                  <button (click)="openRecentImagesModal()" class="recent-images-btn" title="Zuletzt hochgeladene Bilder anzeigen">
-                    <span class="material-icons">photo_library</span>
-                  </button>
-                </div>
-              </div>
-              
-              @if (showDropdown && filteredArtikels.length > 0) {
-              <div class="mobile-articles-dropdown" #mobileArticlesDropdown>
-                @for (artikel of filteredArtikels; track $index) {
-                <div class="mobile-article-dropdown-item" 
-                     [class.selected]="selectedIndex === $index"
-                     [class.main-article]="isMainArticle(artikel)"
-                     [class.offer-item]="artikel.use_offer_price && artikel.offer_price !== undefined"
-                     (click)="onArticleClick(artikel)">
-                  <div class="article-info">
-                    <div class="article-details">
-                      <h4 class="article-title" [ngClass]="getArticleTitleClass(artikel.article_text)">{{ artikel.article_text }}</h4>
-                      <p class="article-number">Art.-Nr: {{ artikel.article_number }}</p>
-                      <p class="article-price">
-                        <span class="cost-price" 
-                              [class.no-blur]="!isCostPriceBlurred"
-                              [title]="'EK-Preis: €' + (artikel.cost_price || 0).toFixed(2)">EK: €{{ (artikel.cost_price || 0).toFixed(2) }}</span>
-                        @if (artikel.use_offer_price && artikel.offer_price !== undefined) {
-                          <span class="customer-price offer-price">Angebot: €{{ artikel.offer_price }}</span>
-                          <span class="original-price">(Standard: €{{ artikel.sale_price }})</span>
-                        } @else if (artikel.different_price !== undefined) {
-                          <span class="customer-price">Kundenpreis: €{{ artikel.different_price }}</span>
-                          <span class="original-price">(Standard: €{{ artikel.sale_price }})</span>
-                        } @else {
-                          <span class="standard-price">VK: €{{ artikel.sale_price }}</span>
-                        }
-                      </p>
-                    </div>
-                    <div class="article-actions">
-                      <input type="number" 
-                             [(ngModel)]="artikel.quantity" 
-                             placeholder="Menge" 
-                             class="quantity-input" 
-                             (click)="$event.stopPropagation()"
-                             (keydown)="onQuantityInputKeyDown($event, $index)">
-                      <button (click)="addToOrder($event, artikel); $event.stopPropagation()" class="add-to-order-btn">
-                        <span class="material-icons">
-                          {{ editingItemIndex !== -1 ? 'swap_horiz' : 'add_shopping_cart' }}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-                }
-              </div>
-              } @else if (!searchTerm) {
-              <div class="no-search">
-                <p>Geben Sie einen Suchbegriff ein, um Artikel zu finden.</p>
-              </div>
-              } @else {
-              <div class="no-results">
-                <p>Keine Artikel für "{{ searchTerm }}" gefunden.</p>
-              </div>
-              }
-            </div>
-          </div>
-
-          <!-- Tab 2: Auftragstabelle (Kartenansicht) -->
-          <div class="tab-panel" [class.active]="activeTab === 'order'">
-            @if (globalService.selectedCustomerForOrders) {
-              @if (orderItems.length > 0) {
-              <div class="mobile-order-cards">
+      <div class="m-stage">
+        <div class="m-scroll">
+          @if (globalService.selectedCustomerForOrders) {
+            @if (orderItems.length > 0) {
+              <div class="m-lines">
                 @for (item of orderItems; track $index; let i = $index) {
-                <div class="order-card" 
-                     [class.editing]="editingItemIndex === i"
-                     [class.offer-item]="item.use_offer_price && item.offer_price !== undefined"
-                     [draggable]="editingItemIndex !== i && editingArticleNameIndex !== i"
-                     (dragstart)="onDragStart($event, i)"
-                     (dragover)="onDragOver($event)"
-                     (drop)="onDrop($event, i)"
-                     (dragenter)="onDragEnter($event)"
-                     (dragleave)="onDragLeave($event)"
-                     [class.drag-over]="dragOverIndex === i"
-                     [class.dragging]="draggedIndex === i">
-                  <div class="card-header">
-                    <div class="position-badge">{{ i + 1 }}</div>
-                    <div class="card-actions">
-                      <button mat-icon-button type="button" class="remove-btn" (click)="confirmRemoveFromOrder(i)" title="Entfernen">
-                        <mat-icon>delete</mat-icon>
-                      </button>
-                      <button mat-icon-button type="button" class="ean-assign-btn" (click)="openEanAssignmentModal(item)" title="EAN-Code zuweisen">
-                        <mat-icon>qr_code_scanner</mat-icon>
-                      </button>
-                      <button mat-icon-button type="button" class="info-btn" (click)="showArticleNotes(i)" title="Artikel-Notizen">
-                        <mat-icon>info</mat-icon>
-                      </button>
-                    </div>
-                  </div>
-                  <div class="card-content">
-                    <!-- Artikel-Header mit Name und Nummer -->
-                    <div class="article-header">
-                      <div class="article-name" (click)="startEditArticleName(i)">
+                  <article class="m-line order-card"
+                           [class.editing]="editingItemIndex === i"
+                           [class.offer]="item.use_offer_price && item.offer_price !== undefined"
+                           [class.open]="expandedOrderIndex === i">
+                    <div class="m-line-top">
+                      <span class="m-pos">{{ i + 1 }}</span>
+                      <div class="m-line-name" (click)="startEditArticleName(i)">
                         @if (editingArticleNameIndex === i) {
-                          <input type="text" 
+                          <input type="text"
                                  [(ngModel)]="editingArticleName"
                                  (keydown)="onArticleNameKeyDown($event, i)"
                                  (blur)="saveArticleName(i)"
                                  (focus)="onArticleNameFocus(i)"
-                                 class="article-name-edit-input"
-                                 #articleNameInput>
+                                 class="article-name-edit-input m-name-input">
                         } @else {
-                          {{ item.article_text }}
+                          <span>{{ item.article_text }}</span>
                         }
                         @for (hint of pickingChangeHints(item); track $index) {
                           <span class="picking-change-hint" [attr.data-type]="hint.type">{{ hint.text }}</span>
                         }
+                        <small>{{ item.article_number }}</small>
                       </div>
-                      <div class="article-number" (click)="startEditItem(i)">
-                        @if (editingItemIndex === i) {
-                          <span class="edit-indicator">Bearbeite...</span>
-                        } @else {
-                          {{ item.article_number }}
-                        }
-                      </div>
+                      <div class="m-line-sum">€{{ (getItemPrice(item) * item.quantity).toFixed(2) }}</div>
                     </div>
-                    
-                    <!-- Preis-Informationen -->
-                    <div class="price-info-section">
-                      <div class="price-row">
-                        <span class="price-label">EK-Preis:</span>
-                        <span class="price-value cost-price" 
-                              [class.no-blur]="!isCostPriceBlurred">€{{ (item.cost_price || 0).toFixed(2) }}</span>
-                      </div>
-                      <div class="price-row">
-                        <span class="price-label">Standard-Preis:</span>
-                        <span class="price-value standard-price">€{{ item.sale_price }}</span>
-                      </div>
-                      @if (item.use_offer_price && item.offer_price !== undefined) {
-                        <div class="price-row offer-price-row">
-                          <span class="price-label">Angebotspreis:</span>
-                          <span class="price-value offer-price">€{{ item.offer_price }}</span>
-                        </div>
-                      }
-                      <div class="price-row" [class.active]="item.different_price !== undefined && item.different_price !== null && item.different_price !== ''">
-                        <span class="price-label">Preis (Netto):</span>
-                        <input type="number" 
-                               [(ngModel)]="item.different_price" 
-                               step="0.01" 
-                               class="price-edit" 
-                               [class.custom-price]="isCustomPrice(item)"
-                               [class.price-locked]="!canEditPrices()"
-                               [readonly]="!canEditPrices()"
-                               (input)="onPriceInput(item)"
-                               (change)="updateItemTotal(item)"
-                               (blur)="validateAndUpdatePrice(item)"
-                               (keydown)="onPriceKeyDown($event, item, i)"
-                               [placeholder]="item.sale_price"
-                               [title]="'Standard-Preis: €' + item.sale_price">
-                      </div>
-                      <div class="price-row brutto-price-row">
-                        <span class="price-label">Preis (Brutto):</span>
-                        <span class="price-value brutto-price">
-                          €{{ getItemGrossPrice(item).toFixed(2) }}
-                          <span class="tax-badge">(inkl. {{ getTaxRatePercent(item.tax_code || 1) }} MwSt.)</span>
-                        </span>
-                      </div>
-                    </div>
-                    
-                    <!-- Menge und Gesamtpreis -->
-                    <div class="quantity-total-section">
-                      <div class="quantity-section">
-                        <span class="quantity-label">Menge:</span>
-                        <input type="number" 
-                               [(ngModel)]="item.quantity" 
-                               step="0.001" 
-                               class="quantity-edit" 
+                    <div class="m-line-controls">
+                      <div class="m-stepper">
+                        <button type="button" (click)="adjustItemQuantity(item, -1)" aria-label="Menge verringern">−</button>
+                        <input type="number"
+                               [(ngModel)]="item.quantity"
+                               step="0.001"
+                               inputmode="decimal"
+                               class="quantity-edit"
                                (input)="onQuantityInput(item)"
                                (change)="updateItemTotal(item)"
                                (blur)="validateAndUpdateQuantity(item)"
                                (keydown)="onQuantityKeyDown($event, item, i)">
+                        <button type="button" (click)="adjustItemQuantity(item, 1)" aria-label="Menge erhöhen">+</button>
                       </div>
-                      <div class="total-section">
-                        <span class="total-label">Gesamt Netto:</span>
-                        <span class="total-amount">€{{ (getItemPrice(item) * item.quantity).toFixed(2) }}</span>
-                      </div>
-                      <div class="total-section total-gross-section">
-                        <span class="total-label">Gesamt Brutto:</span>
-                        <span class="total-amount total-amount-gross">€{{ (getItemGrossPrice(item) * item.quantity).toFixed(2) }}</span>
-                      </div>
+                      <button type="button" class="m-text-btn" (click)="toggleOrderDetails(i)">
+                        {{ expandedOrderIndex === i ? 'Weniger' : 'Preise' }}
+                      </button>
+                      <button type="button" class="m-icon-btn m-icon-btn-danger m-remove" (click)="confirmRemoveFromOrder(i)" title="Entfernen" aria-label="Entfernen">
+                        <span class="material-icons">delete</span>
+                      </button>
                     </div>
-                  </div>
-                </div>
+                    @if (expandedOrderIndex === i) {
+                      <div class="m-details">
+                        <div class="m-detail-row">
+                          <span>EK</span>
+                          <strong class="cost-price" [class.no-blur]="!isCostPriceBlurred">€{{ (item.cost_price || 0).toFixed(2) }}</strong>
+                        </div>
+                        <div class="m-detail-row">
+                          <span>Standard</span>
+                          <strong>€{{ item.sale_price }}</strong>
+                        </div>
+                        @if (item.use_offer_price && item.offer_price !== undefined) {
+                          <div class="m-detail-row">
+                            <span>Angebot</span>
+                            <strong>€{{ item.offer_price }}</strong>
+                          </div>
+                        }
+                        <label class="m-detail-row">
+                          <span>Netto</span>
+                          <input type="number"
+                                 [(ngModel)]="item.different_price"
+                                 step="0.01"
+                                 class="price-edit"
+                                 [class.custom-price]="isCustomPrice(item)"
+                                 [class.price-locked]="!canEditPrices()"
+                                 [readonly]="!canEditPrices()"
+                                 (input)="onPriceInput(item)"
+                                 (change)="updateItemTotal(item)"
+                                 (blur)="validateAndUpdatePrice(item)"
+                                 (keydown)="onPriceKeyDown($event, item, i)"
+                                 [placeholder]="item.sale_price">
+                        </label>
+                        <div class="m-detail-row">
+                          <span>Brutto</span>
+                          <strong>€{{ getItemGrossPrice(item).toFixed(2) }} <small>inkl. {{ getTaxRatePercent(item.tax_code || 1) }}</small></strong>
+                        </div>
+                        <div class="m-detail-row">
+                          <span>Zeile brutto</span>
+                          <strong>€{{ (getItemGrossPrice(item) * item.quantity).toFixed(2) }}</strong>
+                        </div>
+                        <div class="m-detail-actions">
+                          <button type="button" (click)="startEditItem(i)">Artikel tauschen</button>
+                          <button type="button" (click)="openEanAssignmentModal(item)">EAN</button>
+                          <button type="button" (click)="showArticleNotes(i)">Notiz</button>
+                        </div>
+                      </div>
+                    }
+                  </article>
                 }
-                <div class="order-total-card">
-                  <div class="total-row">
-                    <span class="total-label">Auftrag Gesamt (Netto):</span>
-                    <span class="total-amount">€{{ getOrderTotal().toFixed(2) }}</span>
-                  </div>
-                  <div class="total-row total-row-gross">
-                    <span class="total-label">Auftrag Gesamt (Brutto):</span>
-                    <span class="total-amount total-amount-gross">€{{ getOrderTotalGross().toFixed(2) }}</span>
-                  </div>
+              </div>
+
+              <div class="m-meta">
+                <label>
+                  Anmerkung
+                  <input type="text" [(ngModel)]="customerNotes1" maxlength="500" placeholder="optional">
+                </label>
+                <div class="m-dates">
+                  <label>
+                    Bestellung
+                    <input type="date" [(ngModel)]="orderDate" (click)="openNativeDatePicker($event)">
+                  </label>
+                  <label>
+                    Lieferung
+                    <input type="date" [(ngModel)]="deliveryDate" (click)="openNativeDatePicker($event)">
+                  </label>
                 </div>
               </div>
-              
-              <!-- Datumsfelder für mobile Ansicht -->
-              <div class="mobile-date-fields">
-                <div class="mobile-date-field">
-                  <label for="mobileOrderDate">Bestellung:</label>
-                  <input type="date" 
-                         id="mobileOrderDate" 
-                         [(ngModel)]="orderDate" 
-                         (click)="openNativeDatePicker($event)"
-                         class="mobile-date-input">
-                </div>
-                <div class="mobile-date-field">
-                  <label for="mobileDeliveryDate">Lieferung:</label>
-                  <input type="date" 
-                         id="mobileDeliveryDate" 
-                         [(ngModel)]="deliveryDate" 
-                         (click)="openNativeDatePicker($event)"
-                         class="mobile-date-input">
-                </div>
-              </div>
-              
-              <div class="mobile-order-actions">
-                <button mat-stroked-button type="button" (click)="generateOrderPDF()" class="pdf-order-btn" [disabled]="isPrintingOrder || isSavingOrder">
-                  <mat-icon>print</mat-icon>
-                  {{ isPrintingOrder ? 'Speichern & Drucken…' : 'Drucken' }}
-                </button>
-                <button mat-flat-button type="button" (click)="confirmSaveOrderAsOpen()" class="save-order-open-btn" [disabled]="isSplitMode || isPrintingOrder || isSavingOrder">
-                  <mat-icon>schedule</mat-icon>
-                  Zwischenspeichern
-                </button>
-                <button mat-flat-button type="button" (click)="confirmSaveOrderAsParked()" class="save-order-park-btn" [disabled]="isSplitMode || isPrintingOrder || isSavingOrder">
-                  <mat-icon>local_parking</mat-icon>
-                  Parken
-                </button>
-                <button mat-flat-button type="button" (click)="saveOrder()" class="save-order-btn" [disabled]="isPrintingOrder || isSavingOrder">
-                  <mat-icon>save</mat-icon>
-                  Auftrag speichern
-                </button>
-                <button mat-stroked-button type="button" (click)="confirmClearOrder()" class="clear-order-btn">
-                  <mat-icon>delete</mat-icon>
-                  Löschen
-                </button>
-              </div>
-              } @else {
-              <div class="no-items">
-                <p>Noch keine Artikel im Auftrag. Suchen Sie nach Artikeln und fügen Sie sie hinzu.</p>
-              </div>
-              }
             } @else {
-              <div class="no-customer-selected">
-                <p>Bitte wählen Sie zuerst einen Kunden aus, um einen Auftrag zu erstellen.</p>
+              <div class="m-empty">
+                <span class="material-icons">shopping_basket</span>
+                <p>Noch keine Positionen. Oben suchen, Menge setzen und hinzufügen.</p>
+                <div class="m-meta">
+                  <label>
+                    Anmerkung
+                    <input type="text" [(ngModel)]="customerNotes1" maxlength="500" placeholder="optional">
+                  </label>
+                  <div class="m-dates">
+                    <label>
+                      Bestellung
+                      <input type="date" [(ngModel)]="orderDate" (click)="openNativeDatePicker($event)">
+                    </label>
+                    <label>
+                      Lieferung
+                      <input type="date" [(ngModel)]="deliveryDate" (click)="openNativeDatePicker($event)">
+                    </label>
+                  </div>
+                </div>
               </div>
             }
-          </div>
+          } @else {
+            <div class="m-empty">
+              <span class="material-icons">storefront</span>
+              <p>Zuerst einen Kunden auswählen. Danach können Artikel direkt in den Auftrag.</p>
+            </div>
+          }
+        </div>
 
-          <!-- Tab 3: Kundenspezifische Preise -->
-          <div class="tab-panel" [class.active]="activeTab === 'prices'">
-            @if (globalService.selectedCustomerForOrders) {
-              @if (customerArticlePrices.length > 0) {
-                              <div class="mobile-customer-prices">
-                  <div class="prices-header">
-                    <h3>Kundenspezifische Preise</h3>
-                    <p>{{ customerArticlePrices.length }} Preise verfügbar</p>
-                    <div class="mobile-prices-actions">
-                      <button (click)="showQRCode()" class="mobile-qr-code-btn" title="QR-Code für Online-Bestellung anzeigen">
-                        <span class="material-icons">qr_code</span>
-                        QR-Code
-                      </button>
-                      <button (click)="printCustomerPrices()" class="mobile-print-btn" title="Kundenpreise drucken">
-                        <span class="material-icons">print</span>
-                        Drucken
-                      </button>
-                    </div>
+        @if (searchTerm) {
+          <div class="m-results" #mobileArticlesDropdown>
+            @if (filteredArtikels.length > 0) {
+              @for (artikel of filteredArtikels; track $index) {
+                <div class="m-result mobile-article-dropdown-item"
+                     [class.selected]="selectedIndex === $index"
+                     [class.main-article]="isMainArticle(artikel)"
+                     [class.offer-item]="artikel.use_offer_price && artikel.offer_price !== undefined"
+                     (click)="onArticleClick(artikel)">
+                  <div class="m-result-text">
+                    <strong [ngClass]="getArticleTitleClass(artikel.article_text)">{{ artikel.article_text }}</strong>
+                    <span>{{ artikel.article_number }}</span>
+                    <span class="m-result-prices">
+                      <em class="cost-price" [class.no-blur]="!isCostPriceBlurred">EK €{{ (artikel.cost_price || 0).toFixed(2) }}</em>
+                      @if (artikel.use_offer_price && artikel.offer_price !== undefined) {
+                        <em class="is-offer">Angebot €{{ artikel.offer_price }}</em>
+                      } @else if (artikel.different_price !== undefined) {
+                        <em class="is-customer">Kunde €{{ artikel.different_price }}</em>
+                      } @else {
+                        <em>VK €{{ artikel.sale_price }}</em>
+                      }
+                    </span>
                   </div>
-                
-                <!-- Suchfeld für kundenspezifische Preise -->
-                <div class="mobile-prices-search-section">
-                  <div class="prices-search-container">
-                    <input #mobileArticlePricesSearchInput
-                           type="text" 
-                           [(ngModel)]="articlePricesSearchTerm" 
-                           (ngModelChange)="onArticlePricesSearchTermChange($event)"
-                           (keydown)="onArticlePricesSearchKeyDown($event)"
-                           placeholder="Nach Artikelbezeichnung, Art.-Nr., EAN oder Produkt-ID suchen..." 
-                           class="prices-search-input">
-                    <button *ngIf="articlePricesSearchTerm" (click)="clearArticlePricesSearch()" class="clear-prices-search">
-                      <span class="material-icons">close</span>
+                  <div class="m-result-add" (click)="$event.stopPropagation()">
+                    <input type="number"
+                           [(ngModel)]="artikel.quantity"
+                           placeholder="1"
+                           inputmode="decimal"
+                           class="quantity-input"
+                           (keydown)="onQuantityInputKeyDown($event, $index)">
+                    <button type="button" (click)="addToOrder($event, artikel)">
+                      <span class="material-icons">{{ editingItemIndex !== -1 ? 'swap_horiz' : 'add' }}</span>
                     </button>
                   </div>
                 </div>
-                
-                <ng-container *ngTemplateOutlet="mainArticleToolbar"></ng-container>
-
-                <div class="mobile-article-prices-cards" #mobileArticlePricesList>
-                  @for (customerPrice of filteredArticlePrices; track customerPrice.id || customerPrice.product_id || $index) {
-                  <div class="mobile-article-price-card" 
-                       [class.selected]="selectedArticlePriceIndex === $index"
-                       [class.main-article]="isMainArticle(customerPrice)"
-                       [class.offer-item]="customerPrice.use_offer_price && customerPrice.offer_price !== undefined">
-                    <div class="price-card-header">
-                      <button type="button"
-                              class="main-article-star"
-                              [class.active]="isMainArticle(customerPrice)"
-                              (click)="toggleMainArticle(customerPrice)"
-                              [disabled]="isSavingMainArticles"
-                              [title]="isMainArticle(customerPrice) ? 'Hauptartikel-Markierung entfernen' : 'Als Hauptartikel markieren'">
-                        <span class="material-icons">{{ isMainArticle(customerPrice) ? 'star' : 'star_border' }}</span>
-                      </button>
-                      <div class="price-badge" [class.offer-badge]="customerPrice.use_offer_price && customerPrice.offer_price !== undefined">
-                        <span class="price-amount">€{{ customerPrice.unit_price_net }}</span>
-                        <span class="price-label">
-                          @if (customerPrice.use_offer_price && customerPrice.offer_price !== undefined) {
-                            Angebotspreis
-                          } @else {
-                            Kundenpreis
-                          }
-                        </span>
-                      </div>
-                    </div>
-                    
-                    <div class="price-card-content">
-                      <div class="article-info">
-                        <div class="article-name">{{ sanitizeText(customerPrice.article_text || customerPrice.product_name) || 'Unbekannter Artikel' }}</div>
-                        <div class="article-number">{{ customerPrice.article_number || customerPrice.product_id }}</div>
-                      </div>
-                      
-                      <div class="invoice-info">
-                        <div class="invoice-row">
-                          <span class="invoice-label">Rechnung:</span>
-                          <span class="invoice-value">{{ customerPrice.invoice_id || '-' }}</span>
-                        </div>
-                        <div class="invoice-row">
-                          <span class="invoice-label">Datum:</span>
-                          <span class="invoice-value">{{ formatInvoiceDate(customerPrice.invoice_date) }}</span>
-                        </div>
-                      </div>
-                      
-                      <div class="add-to-order-section">
-                        <div class="quantity-input-group">
-                          <span class="quantity-label">Menge:</span>
-                          <input type="number" 
-                                 [(ngModel)]="customerPrice.tempQuantity" 
-                                 step="0.001" 
-                                 class="quantity-input" 
-                                 placeholder="1"
-                                 (keydown)="onArticlePriceQuantityKeyDown($event, $index)">
-                        </div>
-                        <button (click)="addArticleFromPricesModal(customerPrice)" class="add-to-order-btn" title="Zum Auftrag hinzufügen">
-                          <span class="material-icons">add_shopping_cart</span>
-                          <span class="btn-text">Hinzufügen</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  }
-                </div>
-                
-                @if (filteredArticlePrices.length === 0) {
-                <div class="no-prices-results">
-                  @if (isArticlePricesSearchPending()) {
-                    <p>Keine kundenspezifischen Preise verfügbar.</p>
-                  } @else {
-                    <p>Keine Artikel für "{{ articlePricesSearchTerm }}" gefunden.</p>
-                  }
-                </div>
-                }
-              </div>
-              } @else {
-              <div class="no-customer-prices">
-                <p>Keine kundenspezifischen Preise verfügbar. Standard-Preise werden verwendet.</p>
-              </div>
               }
             } @else {
-              <div class="no-customer-selected">
-                <p>Bitte wählen Sie zuerst einen Kunden aus, um kundenspezifische Preise anzuzeigen.</p>
+              <div class="m-empty">
+                <span class="material-icons">search_off</span>
+                <p>Keine Artikel für „{{ searchTerm }}“.</p>
               </div>
             }
           </div>
-        </div>
+        }
       </div>
 
-      <!-- Mobile Tab Bar am unteren Bildschirmrand -->
-      <div class="mobile-tab-bar">
-        <button class="tab-btn" 
-                [class.active]="activeTab === 'search'"
-                (click)="setActiveTab('search')">
-          <span class="material-icons">search</span>
-          <span class="tab-label">Artikel suchen</span>
-        </button>
-        <button class="tab-btn" 
-                [class.active]="activeTab === 'order'"
-                (click)="setActiveTab('order')">
-          <span class="material-icons">shopping_cart</span>
-          <span class="tab-label">Auftrag ({{ orderItems.length }})</span>
-        </button>
-        <button class="tab-btn" 
-                [class.active]="activeTab === 'prices'"
-                [class.disabled]="!globalService.selectedCustomerForOrders"
-                (click)="setActiveTab('prices')"
-                [disabled]="!globalService.selectedCustomerForOrders">
-          <span class="material-icons">price_check</span>
-          <span class="tab-label">Kundenpreise</span>
+      @if (globalService.selectedCustomerForOrders && orderItems.length > 0) {
+        <div class="m-dock">
+          <div class="m-dock-totals">
+            <span>{{ orderItems.length }} {{ orderItems.length === 1 ? 'Position' : 'Positionen' }}</span>
+            <strong>€{{ getOrderTotal().toFixed(2) }} <small>netto</small></strong>
+            <span>€{{ getOrderTotalGross().toFixed(2) }} brutto</span>
+          </div>
+          <div class="m-dock-actions">
+            <button type="button" class="m-dock-btn" (click)="toggleMobileMore()">Mehr</button>
+            <button type="button" class="m-dock-btn" (click)="generateOrderPDF()" [disabled]="isPrintingOrder || isSavingOrder">
+              {{ isPrintingOrder ? 'Druckt…' : 'Drucken' }}
+            </button>
+            <button type="button" class="m-dock-btn m-dock-primary" (click)="confirmSaveOrderAsOpen()" [disabled]="isSplitMode || isPrintingOrder || isSavingOrder">
+              Zwischenspeichern
+            </button>
+          </div>
+        </div>
+      }
+
+      @if (mobilePricesOpen) {
+        <div class="m-sheet">
+          <div class="m-sheet-bar">
+            <button type="button" class="m-icon-btn" (click)="closeMobilePrices()" title="Schließen">
+              <span class="material-icons">arrow_back</span>
+            </button>
+            <div class="m-sheet-title">
+              <strong>Kundenpreise</strong>
+              <span>{{ customerArticlePrices.length }} verfügbar</span>
+            </div>
+            <button type="button" class="m-tool" (click)="showQRCode()" title="QR-Code">
+              <span class="material-icons">qr_code</span>
+            </button>
+            <button type="button" class="m-tool" (click)="printCustomerPrices()" title="Drucken">
+              <span class="material-icons">print</span>
+            </button>
+          </div>
           @if (customerArticlePrices.length > 0) {
-            <span class="tab-badge">{{ customerArticlePrices.length }}</span>
+            <div class="m-sheet-search">
+              <span class="material-icons">search</span>
+              <input #mobileArticlePricesSearchInput
+                     type="text"
+                     [(ngModel)]="articlePricesSearchTerm"
+                     (ngModelChange)="onArticlePricesSearchTermChange($event)"
+                     (keydown)="onArticlePricesSearchKeyDown($event)"
+                     placeholder="Bezeichnung, Art.-Nr. oder EAN">
+              @if (articlePricesSearchTerm) {
+                <button type="button" class="m-clear" (click)="clearArticlePricesSearch()">
+                  <span class="material-icons">close</span>
+                </button>
+              }
+            </div>
+            <ng-container *ngTemplateOutlet="mainArticleToolbar"></ng-container>
+            <div class="m-price-list mobile-article-prices-cards" #mobileArticlePricesList>
+              @for (customerPrice of filteredArticlePrices; track customerPrice.id || customerPrice.product_id || $index) {
+                <div class="m-price-card mobile-article-price-card"
+                     [class.selected]="selectedArticlePriceIndex === $index"
+                     [class.main-article]="isMainArticle(customerPrice)"
+                     [class.offer-item]="customerPrice.use_offer_price && customerPrice.offer_price !== undefined">
+                  <div class="m-price-head">
+                    <button type="button"
+                            class="main-article-star"
+                            [class.active]="isMainArticle(customerPrice)"
+                            (click)="toggleMainArticle(customerPrice)"
+                            [disabled]="isSavingMainArticles"
+                            [title]="isMainArticle(customerPrice) ? 'Hauptartikel-Markierung entfernen' : 'Als Hauptartikel markieren'">
+                      <span class="material-icons">{{ isMainArticle(customerPrice) ? 'star' : 'star_border' }}</span>
+                    </button>
+                    <div>
+                      <strong>{{ sanitizeText(customerPrice.article_text || customerPrice.product_name) || 'Unbekannter Artikel' }}</strong>
+                      <span>{{ customerPrice.article_number || customerPrice.product_id }}</span>
+                    </div>
+                    <em [class.is-offer]="customerPrice.use_offer_price && customerPrice.offer_price !== undefined">€{{ customerPrice.unit_price_net }}</em>
+                  </div>
+                  <div class="m-price-foot">
+                    <small>{{ customerPrice.invoice_id || '–' }} · {{ formatInvoiceDate(customerPrice.invoice_date) }}</small>
+                    <div class="m-result-add">
+                      <input type="number"
+                             [(ngModel)]="customerPrice.tempQuantity"
+                             step="0.001"
+                             class="quantity-input"
+                             placeholder="1"
+                             (keydown)="onArticlePriceQuantityKeyDown($event, $index)">
+                      <button type="button" (click)="addArticleFromPricesModal(customerPrice)">
+                        <span class="material-icons">add</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              }
+              @if (filteredArticlePrices.length === 0) {
+                <div class="m-empty">
+                  @if (isArticlePricesSearchPending()) {
+                    <p>Keine kundenspezifischen Preise verfügbar.</p>
+                  } @else {
+                    <p>Keine Artikel für „{{ articlePricesSearchTerm }}“.</p>
+                  }
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="m-empty">
+              <span class="material-icons">sell</span>
+              <p>Für diesen Kunden sind keine Sonderpreise hinterlegt. Es gelten die Standardpreise.</p>
+            </div>
           }
-        </button>
-      </div>
+        </div>
+      }
+
+      @if (mobileMoreOpen) {
+        <div class="m-backdrop" (click)="mobileMoreOpen = false">
+          <div class="m-more" (click)="$event.stopPropagation()">
+            <div class="m-more-handle"></div>
+            <h3>Weitere Aktionen</h3>
+            <button type="button" (click)="mobileMoreOpen = false; saveOrder()" [disabled]="isPrintingOrder || isSavingOrder">
+              <span class="material-icons">save</span>
+              Speichern
+            </button>
+            <button type="button" (click)="mobileMoreOpen = false; confirmSaveOrderAsParked()" [disabled]="isSplitMode || isPrintingOrder || isSavingOrder">
+              <span class="material-icons">local_parking</span>
+              Parken
+            </button>
+            <button type="button" (click)="toggleCostPriceBlur()">
+              <span class="material-icons">{{ isCostPriceBlurred ? 'visibility' : 'visibility_off' }}</span>
+              EK-Preis {{ isCostPriceBlurred ? 'anzeigen' : 'verbergen' }}
+            </button>
+            <button type="button" class="is-danger" (click)="mobileMoreOpen = false; confirmClearOrder()">
+              <span class="material-icons">delete</span>
+              Auftrag löschen
+            </button>
+          </div>
+        </div>
+      }
     </div>
   </div>
 
