@@ -86,7 +86,7 @@ export class KommissionierungPdfService {
     // Bestellinformationen in modernen Karten (kompakter)
     doc.setTextColor(colors.dark[0], colors.dark[1], colors.dark[2]);
     
-    let yPos = 28;
+    let yPos = 22;
     // Kartenhöhe anpassen, wenn Uhrzeit vorhanden ist
     const hasTime = order.delivery_date && order.delivery_date.includes('T');
     const cardHeight = hasTime ? 25 : 20;
@@ -156,7 +156,7 @@ export class KommissionierungPdfService {
       doc.text('Datum: ' + dateStr, 120, yPos + 16);
     }
 
-    yPos += cardHeight + 10;
+    yPos += cardHeight + 4;
 
     // Kunde Karte mit allen Informationen
     const asAngebot = context.asAngebot === true;
@@ -213,9 +213,8 @@ export class KommissionierungPdfService {
     }
     
     // Berechne die Höhe der Karte basierend auf Anzahl der Zeilen
-    const lineHeight = 5;
-    const padding = 10;
-    const customerCardHeight = Math.max(30, customerLines.length * lineHeight + padding);
+    const lineHeight = 4.2;
+    const customerCardHeight = Math.max(18, 9 + customerLines.length * lineHeight);
     
     // Kunde Karte nutzt volle Breite
     doc.setFillColor(colors.light[0], colors.light[1], colors.light[2]);
@@ -227,13 +226,13 @@ export class KommissionierungPdfService {
     doc.setFontSize(8);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(colors.secondary[0], colors.secondary[1], colors.secondary[2]);
-    doc.text('KUNDE', 20, yPos + 6);
+    doc.text('KUNDE', 20, yPos + 5);
     
     doc.setFontSize(7);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(colors.dark[0], colors.dark[1], colors.dark[2]);
     
-    let textY = yPos + 12;
+    let textY = yPos + 9;
     customerLines.forEach((line, index) => {
       if (line && line.trim()) {
         const splitLines = doc.splitTextToSize(line, 175);
@@ -244,42 +243,44 @@ export class KommissionierungPdfService {
       }
     });
 
-    yPos += customerCardHeight + 10;
+    yPos += customerCardHeight + 4;
 
     // Moderne Trennlinie
     doc.setDrawColor(colors.primary[0], colors.primary[1], colors.primary[2]);
-    doc.setLineWidth(2);
+    doc.setLineWidth(1);
     doc.line(15, yPos, 195, yPos);
 
     // Moderne Artikeltabelle
-    const tableStartY = yPos + 15;
+    const tableStartY = yPos + 5;
     const tableWidth = 180;
     const headerHeight = 10;
     const rowHeight = 8;
-    
-    // Tabellenüberschrift mit modernem Design
-    doc.setFillColor(colors.primary[0], colors.primary[1], colors.primary[2]);
-    doc.roundedRect(15, tableStartY, tableWidth, headerHeight, 3, 3, 'F');
-    
-    doc.setTextColor(colors.white[0], colors.white[1], colors.white[2]);
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'bold');
-    
+
     // Spaltenbreiten
-    const col1 = 18;   // Pos
-    const col2 = 28;   // Menge
-    const col3 = 45;   // Artikel (mehr Platz)
-    const col4 = 135;  // Artikelnr.
-    const col5 = 160;  // Preis
-    const col6 = 180;  // Gesamt
-    
-    // Überschriften
-    doc.text('Pos', col1, tableStartY + 6);
-    doc.text('Menge', col2, tableStartY + 6);
-    doc.text('Artikel', col3, tableStartY + 6);
-    doc.text('Artikelnr.', col4, tableStartY + 6);
-    doc.text('Preis', col5, tableStartY + 6);
-    doc.text('Gesamt', col6, tableStartY + 6);
+    const col1 = 17;     // Pos
+    const col2 = 26;     // Menge
+    const col3 = 40;     // Artikel
+    const col4 = 128;    // Artikelnr.
+    const colMwst = 156; // MwSt (rechtsbündig, schmal)
+    const col5 = 174;    // Preis (rechtsbündig)
+    const col6 = 193;    // Gesamt (rechtsbündig)
+
+    const drawTableHeader = (headerY: number) => {
+      doc.setFillColor(colors.primary[0], colors.primary[1], colors.primary[2]);
+      doc.roundedRect(15, headerY, tableWidth, headerHeight, 3, 3, 'F');
+      doc.setTextColor(colors.white[0], colors.white[1], colors.white[2]);
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Pos', col1, headerY + 6);
+      doc.text('Menge', col2, headerY + 6);
+      doc.text('Artikel', col3, headerY + 6);
+      doc.text('Artikelnr.', col4, headerY + 6);
+      doc.text('MwSt', colMwst, headerY + 6, { align: 'right' });
+      doc.text('Preis', col5, headerY + 6, { align: 'right' });
+      doc.text('Gesamt', col6, headerY + 6, { align: 'right' });
+    };
+
+    drawTableHeader(tableStartY);
 
     // Moderne Artikelzeilen
     doc.setTextColor(colors.dark[0], colors.dark[1], colors.dark[2]);
@@ -288,11 +289,16 @@ export class KommissionierungPdfService {
     
     let currentY = tableStartY + headerHeight;
     const pageHeight = 297;
-    const bottomMargin = 40;
+    const bottomMargin = 22;
 
     order.items.forEach((product, index) => {
+      const productName = product.product_name;
+      const maxWidth = col4 - col3 - 2;
+      const splitName = doc.splitTextToSize(productName, maxWidth);
+      const itemLineHeight = Math.max(rowHeight, splitName.length * 4 + 2);
+
       // Seitenumbruch prüfen
-      if (currentY + rowHeight > pageHeight - bottomMargin) {
+      if (currentY + itemLineHeight > pageHeight - bottomMargin) {
         doc.addPage();
         pageCount++;
         currentY = 20;
@@ -317,20 +323,7 @@ export class KommissionierungPdfService {
         
         currentY = 25;
         
-        // Tabellenüberschrift auf neuer Seite wiederholen
-        doc.setFillColor(colors.primary[0], colors.primary[1], colors.primary[2]);
-        doc.roundedRect(15, currentY, tableWidth, headerHeight, 3, 3, 'F');
-        
-        doc.setTextColor(colors.white[0], colors.white[1], colors.white[2]);
-        doc.setFontSize(9);
-        doc.setFont('helvetica', 'bold');
-        doc.text('Pos', col1, currentY + 6);
-        doc.text('Menge', col2, currentY + 6);
-        doc.text('Artikel', col3, currentY + 6);
-        doc.text('Artikelnr.', col4, currentY + 6);
-        doc.text('Preis', col5, currentY + 6);
-        doc.text('Gesamt', col6, currentY + 6);
-        
+        drawTableHeader(currentY);
         currentY += headerHeight;
         
         doc.setTextColor(colors.dark[0], colors.dark[1], colors.dark[2]);
@@ -338,20 +331,10 @@ export class KommissionierungPdfService {
         doc.setFont('helvetica', 'normal');
       }
 
-      // Artikelname - vollständig anzeigen, mit automatischem Zeilenumbruch falls nötig
-      const productName = product.product_name;
-      const maxWidth = col4 - col3 - 2; // Verfügbarer Platz für Artikelname
-      
-      // Text umbrechen falls zu lang
-      const splitName = doc.splitTextToSize(productName, maxWidth);
-      
-      // Zeilenhöhe dynamisch anpassen basierend auf Textzeilen
-      const lineHeight = Math.max(rowHeight, splitName.length * 4 + 2);
-
       // Zebra-Streifen für bessere Lesbarkeit (mit dynamischer Höhe)
       if (index % 2 === 0) {
         doc.setFillColor(248, 249, 250);
-        doc.rect(15, currentY, tableWidth, lineHeight, 'F');
+        doc.rect(15, currentY, tableWidth, itemLineHeight, 'F');
       }
 
       // Trennlinien zwischen den Artikeln
@@ -365,52 +348,67 @@ export class KommissionierungPdfService {
       doc.text(splitName, col3, currentY + 6);
       
       doc.text(product.product_article_number, col4, currentY + 6);
+      doc.text(this.getTaxRateLabel(product.tax_code), colMwst, currentY + 6, { align: 'right' });
       
       // Preis anzeigen (kundenspezifisch oder normal), oder leer zum handschriftlichen Eintragen
       const displayPrice = product.different_price || product.price;
       const priceText = hidePrices ? blankPrice : parseFloat(displayPrice).toFixed(2) + ' €';
-      doc.text(priceText, col5, currentY + 6);
+      doc.text(priceText, col5, currentY + 6, { align: 'right' });
       
-      // Gesamtpreis für diesen Artikel
+      // Gesamtpreis für diesen Artikel (netto)
       const itemTotal = parseFloat(displayPrice) * product.quantity;
       const totalText = hidePrices ? blankPrice : itemTotal.toFixed(2) + ' €';
-      doc.text(totalText, col6, currentY + 6);
+      doc.text(totalText, col6, currentY + 6, { align: 'right' });
 
-      // Verwende die dynamische Zeilenhöhe
-      currentY += lineHeight;
+      currentY += itemLineHeight;
     });
 
-    // Moderne Gesamtbetrag-Sektion
-    if (order.total_price || hidePrices) {
-      currentY += 10;
-      
-      // Rahmen für Gesamtbetrag mit modernem Design
-      doc.setFillColor(colors.light[0], colors.light[1], colors.light[2]);
-      doc.roundedRect(15, currentY, tableWidth, 15, 5, 5, 'F');
+    // Gesamtbetrag: Netto und MwSt links, Brutto als Summe rechts
+    if ((order.items && order.items.length > 0) || hidePrices) {
+      const totalsBoxHeight = 16;
+      if (currentY + 6 + totalsBoxHeight > pageHeight - bottomMargin) {
+        doc.addPage();
+        pageCount++;
+        currentY = 20;
+      } else {
+        currentY += 6;
+      }
+
+      const totalsX = 15;
+      const totalsWidth = 180;
+      const labelX = totalsX + 4;
+      const amountX = labelX + 42;
+      const totals = this.getOrderTotals(order);
+      const amount = (value: number) => (hidePrices ? blankPrice : value.toFixed(2) + ' €');
+
+      doc.setFillColor(248, 249, 250);
+      doc.rect(totalsX, currentY, totalsWidth, totalsBoxHeight, 'F');
       doc.setDrawColor(colors.primary[0], colors.primary[1], colors.primary[2]);
-      doc.setLineWidth(1);
-      doc.roundedRect(15, currentY, tableWidth, 15, 5, 5);
-      
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'bold');
+      doc.setLineWidth(0.6);
+      doc.line(totalsX, currentY, totalsX + totalsWidth, currentY);
+
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(colors.secondary[0], colors.secondary[1], colors.secondary[2]);
+      doc.text('Nettobetrag', labelX, currentY + 6);
+      doc.text('MwSt. gesamt', labelX, currentY + 12);
+
       doc.setTextColor(colors.dark[0], colors.dark[1], colors.dark[2]);
-      
-      // Nettobetrag berechnen (total_price ist bereits Netto)
-      const netPrice = parseFloat(order.total_price || '0');
-      
-      // Bruttobetrag berechnen (alle Artikel summieren mit MwSt)
-      const grossPrice = this.getOrderTotalGross(order);
-      
-      // Positionierung für beide Beträge
-      const leftMargin = 25;
-      const rightMargin = 120;
-      
-      const netText = hidePrices ? 'Nettobetrag: ' + blankPrice : 'Nettobetrag: ' + netPrice.toFixed(2) + ' €';
-      const grossText = hidePrices ? 'Bruttobetrag: ' + blankPrice : 'Bruttobetrag: ' + grossPrice.toFixed(2) + ' €';
-      doc.text(netText, leftMargin, currentY + 10);
-      doc.text(grossText, rightMargin, currentY + 10);
-      
-      currentY += 25;
+      doc.text(amount(totals.net), amountX, currentY + 6, { align: 'right' });
+      doc.text(amount(totals.tax), amountX, currentY + 12, { align: 'right' });
+
+      const grossAmount = amount(totals.gross);
+      const grossBaseline = currentY + 12.5;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      const grossWidth = doc.getTextWidth(grossAmount);
+      doc.text(grossAmount, totalsX + totalsWidth - 4, grossBaseline, { align: 'right' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(colors.secondary[0], colors.secondary[1], colors.secondary[2]);
+      doc.text('Bruttobetrag', totalsX + totalsWidth - 4 - grossWidth - 4, grossBaseline, { align: 'right' });
+
+      currentY += totalsBoxHeight + 4;
     }
 
     // Moderner Footer
@@ -526,6 +524,23 @@ export class KommissionierungPdfService {
       case 3: return 0.00;
       default: return 0.19;
     }
+  }
+
+  private getTaxRateLabel(taxCode?: number): string {
+    return Math.round(this.getTaxRate(taxCode) * 100) + '%';
+  }
+
+  private getOrderTotals(order: KommissionierungPdfOrder): { net: number; tax: number; gross: number } {
+    if (!order?.items?.length) {
+      return { net: 0, tax: 0, gross: 0 };
+    }
+    const gross = this.getOrderTotalGross(order);
+    const net = order.items.reduce((sum, item) => {
+      const netPrice = parseFloat(item.different_price || item.price || '0');
+      const quantity = Number(item.quantity) || 0;
+      return sum + netPrice * quantity;
+    }, 0);
+    return { net, tax: gross - net, gross };
   }
 
   private getGrossPrice(netPrice: number, taxCode?: number): number {
