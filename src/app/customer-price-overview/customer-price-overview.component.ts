@@ -421,6 +421,7 @@ export class CustomerPriceOverviewComponent implements OnInit {
 
     this.http.get<any[]>(`${environment.apiUrl}/api/customers`, {
       headers: {
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
         'Content-Type': 'application/json'
       }
     }).subscribe({
@@ -462,6 +463,7 @@ export class CustomerPriceOverviewComponent implements OnInit {
 
     this.http.get<any[]>(`${environment.apiUrl}/api/customers`, {
       headers: {
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
         'Content-Type': 'application/json'
       }
     }).subscribe({
