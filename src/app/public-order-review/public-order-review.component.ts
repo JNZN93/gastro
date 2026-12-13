@@ -1453,6 +1453,7 @@ export class PublicOrderReviewComponent implements OnInit {
     console.log(`📋 [PAYLOAD] Finale orderItems mit korrekter Positionierung: ${orderItemsWithCorrectPfandPositioning.length} Artikel`);
 
     const completeOrder = {
+      token: this.token, // QR-Token: Backend leitet die Kundennummer daraus ab
       orderData: orderData,
       orderItems: orderItemsWithCorrectPfandPositioning
     };

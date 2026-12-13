@@ -5228,6 +5228,8 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
       
       const response = await firstValueFrom(this.http.post(`${environment.apiUrl}/api/auth/generate-customer-token`, {
         customerNumber: customerNumber
+      }, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
       }));
       
       console.log('🔍 [TOKEN] API Response erhalten:', response);

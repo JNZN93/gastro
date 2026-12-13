@@ -1206,7 +1206,8 @@ export class CustomerOrderPublicComponent implements OnInit {
     
     // Neuer Endpoint: Kundendaten + Artikel mit Preisen in einem Call
     const apiUrl = `${environment.apiUrl}/api/customer-article-prices/customer-without-auth`;
-    const requestBody = { customerNumber: this.customerNumber };
+    // Der QR-Token belegt die Kundennummer; das Backend liest sie daraus
+    const requestBody = { token: this.token, customerNumber: this.customerNumber };
     
     console.log('🔍 [PUBLIC-ORDER] Lade Daten von:', apiUrl, 'mit Body:', requestBody);
     
@@ -1375,6 +1376,7 @@ export class CustomerOrderPublicComponent implements OnInit {
     };
 
     const completeOrder = {
+      token: this.token, // QR-Token: Backend leitet die Kundennummer daraus ab
       orderData: orderData,
       orderItems: itemsWithQuantity.map(item => ({
         article_number: item.product_id,
