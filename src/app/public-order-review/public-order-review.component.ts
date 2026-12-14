@@ -144,6 +144,10 @@ import 'jspdf-autotable';
                 <div class="info">
                   <div class="name">{{ item.article_text }}</div>
                   <div class="meta">Art.-Nr.: {{ item.article_number || item.product_id }}</div>
+                  <div class="price-line" *ngIf="unitPrice(item) > 0">
+                    <span>{{ item.quantity }} × {{ unitPrice(item) | currency:'EUR':'symbol':'1.2-2' }}</span>
+                    <strong>{{ item.quantity * unitPrice(item) | currency:'EUR':'symbol':'1.2-2' }}</strong>
+                  </div>
                 </div>
                 <div class="actions">
                   <div class="quantity-controls">
@@ -165,7 +169,27 @@ import 'jspdf-autotable';
                     </svg>
                   </button>
                 </div>
+                <!-- Pfand wird nicht gespeichert, sondern immer aus der Menge berechnet -->
+                <div class="pfand-line" *ngIf="pfandFor(item) as pfand">
+                  <span>+ Pfand: {{ pfand.quantity }} × {{ pfand.unitPrice | currency:'EUR':'symbol':'1.2-2' }}</span>
+                  <span>{{ pfand.total | currency:'EUR':'symbol':'1.2-2' }}</span>
+                </div>
               </div>
+            </div>
+
+            <!-- Summe: Ware, Pfand, Gesamt (netto) -->
+            <div class="order-summary">
+              <div class="sum-row"><span>Ware</span><span>{{ wareTotal | currency:'EUR':'symbol':'1.2-2' }}</span></div>
+              <div class="sum-row" *ngIf="pfandTotal > 0"><span>Pfand</span><span>{{ pfandTotal | currency:'EUR':'symbol':'1.2-2' }}</span></div>
+              <div class="sum-row sum-total"><span>Summe netto</span><span>{{ wareTotal + pfandTotal | currency:'EUR':'symbol':'1.2-2' }}</span></div>
+              <p class="price-hint">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                  <line x1="12" y1="9" x2="12" y2="13"/>
+                  <line x1="12" y1="17" x2="12.01" y2="17"/>
+                </svg>
+                <span>Alle Preise Nettopreise (zzgl. MwSt.). Preise und Pfand können abweichen.</span>
+              </p>
             </div>
           </ng-container>
           <ng-template #empty>
@@ -638,6 +662,63 @@ import 'jspdf-autotable';
       font-size: 11px; 
       margin-top: 2px; 
     }
+    .price-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 4px;
+      font-size: 12px;
+      color: #4b5563;
+    }
+    .price-line strong {
+      color: #111827;
+      font-weight: 600;
+    }
+    .pfand-line {
+      grid-column: 2 / -1;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #f0f1f3;
+      font-size: 12px;
+      color: #4b5563;
+    }
+    .order-summary {
+      background: #fff;
+      border: 1px solid #eee;
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 24px;
+      font-size: 14px;
+    }
+    .sum-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 2px 0;
+      color: #374151;
+    }
+    .sum-total {
+      border-top: 1px solid #e5e7eb;
+      margin-top: 6px;
+      padding-top: 8px;
+      font-weight: 600;
+      font-size: 16px;
+      color: #111827;
+    }
+    .price-hint {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      margin: 10px 0 0;
+      font-size: 11px;
+      color: #6b7280;
+    }
+    .price-hint svg {
+      flex: none;
+      margin-top: 1px;
+      color: #b45309;
+    }
     .actions {
       display: flex;
       flex-direction: column;
@@ -852,6 +933,8 @@ export class PublicOrderReviewComponent implements OnInit {
   token = '';
   items: any[] = [];
   total = 0;
+  /** PFAND-Artikel aus der Produktliste (für Anzeige und Bestellung, einmal geladen) */
+  pfandArticles: any[] = [];
   isSubmitting = false;
   customer: any = null;
   orderSubmitted = false;
@@ -906,16 +989,13 @@ export class PublicOrderReviewComponent implements OnInit {
       }
     }, 100);
 
-    // PFAND-Verknüpfungen analysieren nach dem Laden der Artikel
-    setTimeout(() => {
-      if (this.items && this.items.length > 0) {
-        this.loadPfandArticles().then(pfandArticles => {
-          if (pfandArticles && pfandArticles.length > 0) {
-            this.logPfandVerknuepfungen(this.items, pfandArticles);
-          }
-        });
-      }
-    }, 500);
+    // PFAND-Artikel einmal laden: daraus werden Pfand-Zeilen und Summe berechnet
+    if (this.items && this.items.length > 0) {
+      this.loadPfandArticles().then(pfandArticles => {
+        this.pfandArticles = pfandArticles || [];
+        this.updateTotal();
+      });
+    }
   }
 
   ngOnDestroy() {
@@ -1131,28 +1211,52 @@ export class PublicOrderReviewComponent implements OnInit {
     }
   }
 
-  // Neue Methode: Berechne den Gesamtpreis
+  /** Netto-Einzelpreis wie in der Bestellung: different_price (Kundenpreis), sonst sale_price */
+  unitPrice(item: any): number {
+    if (!item) return 0;
+    if (item.different_price !== undefined && item.different_price !== null && item.different_price !== '') {
+      const parsedDifferentPrice = parseFloat(item.different_price);
+      if (!isNaN(parsedDifferentPrice) && parsedDifferentPrice >= 0) {
+        return parsedDifferentPrice;
+      }
+    }
+    return parseFloat(item.sale_price) || 0;
+  }
+
+  /** Zugehöriger PFAND-Artikel (Verweis über product_custom_field_1) */
+  private findPfandArticle(item: any, pfandArticles: any[] = this.pfandArticles): any | null {
+    if (!item?.product_custom_field_1 || item.is_pfand) return null;
+    return pfandArticles.find(pfand =>
+      pfand.article_number === item.product_custom_field_1 ||
+      pfand.product_id === item.product_custom_field_1
+    ) || null;
+  }
+
+  /** Pfand zu einem Artikel – immer aus der aktuellen Menge berechnet, nie gespeichert */
+  pfandFor(item: any): { article: any; quantity: number; unitPrice: number; total: number } | null {
+    const pfandArticle = this.findPfandArticle(item);
+    if (!pfandArticle) return null;
+    const quantity = Number(item.quantity) || 0;
+    const unitPrice = this.unitPrice(pfandArticle);
+    return { article: pfandArticle, quantity, unitPrice, total: this.round2(quantity * unitPrice) };
+  }
+
+  get wareTotal(): number {
+    return this.round2(this.items.reduce((sum, item) => sum + this.unitPrice(item) * (Number(item.quantity) || 0), 0));
+  }
+
+  get pfandTotal(): number {
+    return this.round2(this.items.reduce((sum, item) => sum + (this.pfandFor(item)?.total || 0), 0));
+  }
+
+  private round2(value: number): number {
+    return Math.round((value + Number.EPSILON) * 100) / 100;
+  }
+
+  /** Gesamtsumme netto inkl. Pfand (wird auch als total_price an das Backend geschickt) */
   private calculateTotal(): number {
     if (this.items.length === 0) return 0;
-    
-    return this.items.reduce((sum, item) => {
-      // Für alle Artikel: Verwende different_price falls vorhanden und gültig, sonst sale_price
-      let price: number;
-      
-      if (item.different_price !== undefined && item.different_price !== null && item.different_price !== '') {
-        const parsedDifferentPrice = parseFloat(item.different_price);
-        if (!isNaN(parsedDifferentPrice) && parsedDifferentPrice >= 0) {
-          price = parsedDifferentPrice;
-        } else {
-          // Ungültiger different_price - verwende sale_price
-          price = parseFloat(item.sale_price) || 0;
-        }
-      } else {
-        // Kein different_price - verwende sale_price
-        price = parseFloat(item.sale_price) || 0;
-      }
-      return sum + (price * item.quantity);
-    }, 0);
+    return this.round2(this.wareTotal + this.pfandTotal);
   }
 
   // Neue Methode: Lösche alle localStorage-Einträge für diesen Kunden
@@ -1249,27 +1353,8 @@ export class PublicOrderReviewComponent implements OnInit {
   }
 
   private updateTotal() {
-    // Nur den Gesamtpreis aktualisieren, nicht das komplette Array kopieren
-    if (this.items.length > 0) {
-      this.total = this.items.reduce((sum, item) => {
-        // Für alle Artikel: Verwende different_price falls vorhanden und gültig, sonst sale_price
-        let price: number;
-        
-        if (item.different_price !== undefined && item.different_price !== null && item.different_price !== '') {
-          const parsedDifferentPrice = parseFloat(item.different_price);
-          if (!isNaN(parsedDifferentPrice) && parsedDifferentPrice >= 0) {
-            price = parsedDifferentPrice;
-          } else {
-            // Ungültiger different_price - verwende sale_price
-            price = parseFloat(item.sale_price) || 0;
-          }
-        } else {
-          // Kein different_price - verwende sale_price
-          price = parseFloat(item.sale_price) || 0;
-        }
-        return sum + (price * item.quantity);
-      }, 0);
-    }
+    // Gesamtpreis inkl. Pfand neu berechnen (dieselbe Rechnung wie Anzeige und Bestellung)
+    this.total = this.calculateTotal();
     
     // Manuell Change Detection triggern für bessere Performance
     this.cdr.detectChanges();
@@ -1320,8 +1405,10 @@ export class PublicOrderReviewComponent implements OnInit {
     console.log('🚀 [PUBLIC-REVIEW] Bestellung wird abgesendet...');
     console.log('📋 [PUBLIC-REVIEW] Artikel vor PFAND-Logik:', this.items);
     
-    // PFAND-Artikel nur für den Order-Payload laden (nicht visuell anzeigen)
+    // PFAND-Artikel laden – dieselben Daten wie für die Anzeige
     const pfandArticles = await this.loadPfandArticles();
+    this.pfandArticles = pfandArticles || [];
+    this.total = this.calculateTotal();
     
     console.log('📋 [PUBLIC-REVIEW] Artikel bleiben unverändert (keine visuelle PFAND-Anzeige)');
     console.log('💰 [PUBLIC-REVIEW] Gesamtpreis bleibt unverändert');
@@ -1330,28 +1417,11 @@ export class PublicOrderReviewComponent implements OnInit {
     const pfandItemsMap = new Map<string, any>();
     this.items.forEach((artikel) => {
       if (artikel.product_custom_field_1) {
-        const realPfandArticle = pfandArticles.find(pfand => 
-          pfand.article_number === artikel.product_custom_field_1 || 
-          pfand.product_id === artikel.product_custom_field_1
-        );
+        const realPfandArticle = this.findPfandArticle(artikel, pfandArticles);
         
         if (realPfandArticle) {
-          // Für PFAND-Artikel: Verwende different_price falls vorhanden und gültig, sonst sale_price
-          let pfandFinalPrice: number;
-          
-          if (realPfandArticle.different_price !== undefined && realPfandArticle.different_price !== null && realPfandArticle.different_price !== '') {
-            const parsedDifferentPrice = parseFloat(realPfandArticle.different_price);
-            if (!isNaN(parsedDifferentPrice) && parsedDifferentPrice >= 0) {
-              pfandFinalPrice = parsedDifferentPrice;
-            } else {
-              // Ungültiger different_price - verwende sale_price
-              console.warn('⚠️ [PAYLOAD] Ungültiger different_price:', realPfandArticle.different_price, 'für PFAND-Artikel:', realPfandArticle.article_text, '- verwende sale_price');
-              pfandFinalPrice = parseFloat(realPfandArticle.sale_price) || 0;
-            }
-          } else {
-            // Kein different_price - verwende sale_price
-            pfandFinalPrice = parseFloat(realPfandArticle.sale_price) || 0;
-          }
+          // Pfandpreis wie in der Anzeige (different_price, sonst sale_price)
+          const pfandFinalPrice = this.unitPrice(realPfandArticle);
           
           // Speichere PFAND mit Referenz zum Hauptartikel (article_number oder product_id)
           const parentKey = artikel.article_number || artikel.product_id;
@@ -1406,22 +1476,8 @@ export class PublicOrderReviewComponent implements OnInit {
     this.items.forEach(item => {
       console.log(`🔍 [PAYLOAD] Normaler Artikel ${item.article_text}: product_database_id=${item.product_database_id}`);
       
-      // Für normale Artikel: Verwende different_price falls vorhanden und gültig, sonst sale_price
-      let finalPrice: number;
-      
-      if (item.different_price !== undefined && item.different_price !== null && item.different_price !== '') {
-        const parsedDifferentPrice = parseFloat(item.different_price);
-        if (!isNaN(parsedDifferentPrice) && parsedDifferentPrice >= 0) {
-          finalPrice = parsedDifferentPrice;
-        } else {
-          // Ungültiger different_price - verwende sale_price
-          console.warn('⚠️ [PAYLOAD] Ungültiger different_price:', item.different_price, 'für Artikel:', item.article_text, '- verwende sale_price');
-          finalPrice = parseFloat(item.sale_price) || 0;
-        }
-      } else {
-        // Kein different_price - verwende sale_price
-        finalPrice = parseFloat(item.sale_price) || 0;
-      }
+      // Artikelpreis wie in der Anzeige (different_price, sonst sale_price)
+      const finalPrice = this.unitPrice(item);
       
       console.log(`💰 [PAYLOAD] Normaler Artikel ${item.article_text}: different_price=${item.different_price}€, sale_price=${item.sale_price}€, final=${finalPrice}€`);
       

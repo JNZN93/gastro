@@ -1648,7 +1648,8 @@ export class CustomerOrderPublicComponent implements OnInit {
   }
 
   // Gesamtsumme Netto (für Anzeige)
-  getOrderTotalNet(): number {
+  /** Nettosumme der gewählten Artikel (ohne Pfand) */
+  getWareTotalNet(): number {
     return this.customerArticlePrices
       .filter(article => article.tempQuantity && article.tempQuantity > 0)
       .reduce((total, article) => {
@@ -1658,6 +1659,45 @@ export class CustomerOrderPublicComponent implements OnInit {
           : this.getNetPrice(article);
         return total + (price * quantity);
       }, 0);
+  }
+
+  // PFAND-Artikel aus der Produktliste, nach Artikelnummer (wird neu aufgebaut, wenn sich die Liste ändert)
+  private pfandMapSource: any[] | null = null;
+  private pfandMap = new Map<string, any>();
+
+  private getPfandArticle(article: any): any | null {
+    const ref = article?.product_custom_field_1;
+    if (!ref || !this.allProducts?.length) return null;
+    if (this.pfandMapSource !== this.allProducts) {
+      this.pfandMap = new Map();
+      for (const product of this.allProducts) {
+        if (product?.category !== 'PFAND') continue;
+        if (product.article_number != null) this.pfandMap.set(String(product.article_number), product);
+        if (product.product_id != null) this.pfandMap.set(String(product.product_id), product);
+      }
+      this.pfandMapSource = this.allProducts;
+    }
+    return this.pfandMap.get(String(ref)) || null;
+  }
+
+  /** Pfand der gewählten Artikel – wie in der Bestellübersicht: Menge × Pfandpreis, nie gespeichert */
+  getPfandTotalNet(): number {
+    return this.customerArticlePrices
+      .filter(article => article.tempQuantity && article.tempQuantity > 0)
+      .reduce((total, article) => {
+        const pfand = this.getPfandArticle(article);
+        if (!pfand) return total;
+        const quantity = Number(article.tempQuantity) || 0;
+        const differentPrice = parseFloat(pfand.different_price);
+        const unitPrice = pfand.different_price !== undefined && pfand.different_price !== null && pfand.different_price !== '' &&
+          !isNaN(differentPrice) && differentPrice >= 0 ? differentPrice : (parseFloat(pfand.sale_price) || 0);
+        return total + (unitPrice * quantity);
+      }, 0);
+  }
+
+  /** Warenkorb-Summe netto inkl. Pfand (oben im Warenkorb, im Knopf unten und als Gesamtpreis) */
+  getOrderTotalNet(): number {
+    return Math.round((this.getWareTotalNet() + this.getPfandTotalNet() + Number.EPSILON) * 100) / 100;
   }
 
   // Methode die aufgerufen wird, wenn die Menge im Input bestätigt wird (blur)
