@@ -28,6 +28,7 @@ export class ProductManagementComponent implements OnInit, OnDestroy, AfterViewI
   filteredProducts: any[] = [];
   searchTerm: string = '';
   imageFilter: 'all' | 'with-image' | 'without-image' = 'all';
+  eanFilter: 'all' | 'without-ean' = 'all';
   isVisible: boolean = true;
   isScanning = false;
   isTorchOn = false;
@@ -396,19 +397,14 @@ export class ProductManagementComponent implements OnInit, OnDestroy, AfterViewI
   updateFilteredData(): void {
     let filtered = [...this.products];
 
-    // Apply image filter
-    if (this.imageFilter !== 'all') {
-      filtered = filtered.filter(product => {
-        const hasImageProduct = this.hasImage(product);
-        return this.imageFilter === 'with-image' ? hasImageProduct : !hasImageProduct;
-      });
-    }
+    // Bild- und EAN-Filter anwenden
+    filtered = this.applyListFilters(filtered);
 
     // Apply search filter
     const trimmedSearch = this.searchTerm.trim();
     if (!trimmedSearch) {
-      // Ohne Suchbegriff: nur Bild-Filter anwenden; 'all' zeigt nichts an
-      this.filteredProducts = this.imageFilter === 'all' ? [] : filtered;
+      // Ohne Suchbegriff: nur Filter anwenden; ohne aktiven Filter nichts anzeigen
+      this.filteredProducts = this.hasActiveListFilter ? filtered : [];
       return;
     }
 
@@ -418,8 +414,8 @@ export class ProductManagementComponent implements OnInit, OnDestroy, AfterViewI
 
       // Only start normal text search from 3rd character
       if (!isEanSearch && trimmedSearch.length < 3) {
-        // Bei <3 Zeichen: nur Bild-Filter anzeigen; 'all' zeigt nichts
-        this.filteredProducts = this.imageFilter === 'all' ? [] : filtered;
+        // Bei <3 Zeichen: nur Filter anwenden; ohne aktiven Filter nichts anzeigen
+        this.filteredProducts = this.hasActiveListFilter ? filtered : [];
         return;
       }
       
@@ -546,13 +542,8 @@ export class ProductManagementComponent implements OnInit, OnDestroy, AfterViewI
   private performLocalSearch(): void {
     let filtered = [...this.products];
 
-    // Apply image filter
-    if (this.imageFilter !== 'all') {
-      filtered = filtered.filter(product => {
-        const hasImageProduct = this.hasImage(product);
-        return this.imageFilter === 'with-image' ? hasImageProduct : !hasImageProduct;
-      });
-    }
+    // Bild- und EAN-Filter anwenden
+    filtered = this.applyListFilters(filtered);
 
     // Apply search filter
     if (this.searchTerm.trim()) {
@@ -577,6 +568,33 @@ export class ProductManagementComponent implements OnInit, OnDestroy, AfterViewI
   setImageFilter(filter: 'all' | 'with-image' | 'without-image'): void {
     this.imageFilter = filter;
     this.updateFilteredData();
+  }
+
+  setEanFilter(filter: 'all' | 'without-ean'): void {
+    this.eanFilter = filter;
+    this.updateFilteredData();
+  }
+
+  hasEan(product: any): boolean {
+    return !!product.ean && String(product.ean).trim() !== '';
+  }
+
+  get hasActiveListFilter(): boolean {
+    return this.imageFilter !== 'all' || this.eanFilter !== 'all';
+  }
+
+  private applyListFilters(list: any[]): any[] {
+    let filtered = list;
+    if (this.imageFilter !== 'all') {
+      filtered = filtered.filter(product => {
+        const hasImageProduct = this.hasImage(product);
+        return this.imageFilter === 'with-image' ? hasImageProduct : !hasImageProduct;
+      });
+    }
+    if (this.eanFilter === 'without-ean') {
+      filtered = filtered.filter(product => !this.hasEan(product));
+    }
+    return filtered;
   }
 
 
@@ -748,11 +766,15 @@ export class ProductManagementComponent implements OnInit, OnDestroy, AfterViewI
     return this.products.length - this.withImageCount;
   }
 
+  get withoutEanCount(): number {
+    return this.products.filter((p) => !this.hasEan(p)).length;
+  }
+
   /** Noch keine Suche (unter 3 Zeichen, keine EAN) und Filter „Alle“: Hinweis statt leerer Tabelle. */
   get isAwaitingSearch(): boolean {
     const term = this.searchTerm.trim();
     const isEan = /^\d{8}$|^\d{13}$/.test(term);
-    return this.imageFilter === 'all' && !isEan && term.length < 3;
+    return !this.hasActiveListFilter && !isEan && term.length < 3;
   }
 
   /**

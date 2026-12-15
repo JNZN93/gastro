@@ -50,6 +50,7 @@
           Barcode scannen
         </button>
 
+        <div class="pm-filters">
         <div class="pm-filter">
           <span class="pm-label" id="pm-filter-label">Bilder</span>
           <div class="pm-segment" role="group" aria-labelledby="pm-filter-label">
@@ -64,6 +65,19 @@
               Ohne Bild <span class="pm-count">{{ withoutImageCount }}</span>
             </button>
           </div>
+        </div>
+
+        <div class="pm-filter">
+          <span class="pm-label" id="pm-ean-filter-label">EAN</span>
+          <div class="pm-segment" role="group" aria-labelledby="pm-ean-filter-label">
+            <button type="button" class="pm-segment__btn" [class.is-active]="eanFilter === 'all'"
+                    [attr.aria-pressed]="eanFilter === 'all'" (click)="setEanFilter('all')">Alle</button>
+            <button type="button" class="pm-segment__btn" [class.is-active]="eanFilter === 'without-ean'"
+                    [attr.aria-pressed]="eanFilter === 'without-ean'" (click)="setEanFilter('without-ean')">
+              Ohne EAN <span class="pm-count">{{ withoutEanCount }}</span>
+            </button>
+          </div>
+        </div>
         </div>
       </div>
 
