@@ -740,6 +740,21 @@ export class ProductManagementComponent implements OnInit, OnDestroy, AfterViewI
     return product.main_image_url && product.main_image_url.trim() !== '';
   }
 
+  get withImageCount(): number {
+    return this.products.filter((p) => this.hasImage(p)).length;
+  }
+
+  get withoutImageCount(): number {
+    return this.products.length - this.withImageCount;
+  }
+
+  /** Noch keine Suche (unter 3 Zeichen, keine EAN) und Filter „Alle“: Hinweis statt leerer Tabelle. */
+  get isAwaitingSearch(): boolean {
+    const term = this.searchTerm.trim();
+    const isEan = /^\d{8}$|^\d{13}$/.test(term);
+    return this.imageFilter === 'all' && !isEan && term.length < 3;
+  }
+
   /**
    * Sucht nach einem spezifischen Produkt nach Upload/Löschung
    * @param product Das Produkt, nach dem gesucht werden soll
