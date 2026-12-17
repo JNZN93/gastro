@@ -5549,7 +5549,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
       const rawQuantity = Number(customerPrice.tempQuantity);
       const quantity = customerPrice._freeTextResolved
         ? (Number.isFinite(rawQuantity) && rawQuantity !== 0 ? rawQuantity : 1)
-        : (customerPrice.tempQuantity && customerPrice.tempQuantity > 0 ? parseInt(customerPrice.tempQuantity, 10) : 1);
+        : (Number.isFinite(rawQuantity) && rawQuantity > 0 ? Math.round(rawQuantity * 1000) / 1000 : 1);
       
       // Erstelle einen neuen Auftrag-Artikel mit den kundenspezifischen Preisen
       const orderItem = {
@@ -5572,7 +5572,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
         );
 
         if (existingItem) {
-          existingItem.quantity += quantity;
+          existingItem.quantity = Math.round((Number(existingItem.quantity) + quantity) * 1000) / 1000;
         } else {
           this.orderItems.push(orderItem);
         }

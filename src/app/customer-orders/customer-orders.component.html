@@ -1287,6 +1287,7 @@
                 <span class="quantity-label">Menge</span>
                 <input type="number" 
                        [(ngModel)]="customerPrice.tempQuantity" 
+                       step="0.001" 
                        class="quantity-input" 
                        placeholder="1"
                        (keydown)="onArticlePriceQuantityKeyDown($event, $index)">
