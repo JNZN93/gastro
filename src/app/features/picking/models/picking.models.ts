@@ -90,4 +90,6 @@ export interface PickingSyncItem {
   replacement_article_name?: string;
   defer?: boolean;
   picking_status?: 'picked' | 'later' | null;
+  /** In der Kommissionierung neu hinzugefügt: Backend ermittelt den Kundenpreis. */
+  added?: boolean;
 }

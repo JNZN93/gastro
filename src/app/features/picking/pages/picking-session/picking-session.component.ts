@@ -1783,6 +1783,7 @@ export class PickingSessionComponent implements OnInit, AfterViewInit, OnDestroy
           different_price: item.differentPrice ?? null,
           description: item.productName,
           defer: true,
+          added: item.isAddedLine || undefined,
         });
         continue;
       }
@@ -1817,6 +1818,7 @@ export class PickingSessionComponent implements OnInit, AfterViewInit, OnDestroy
         description: item.replacementArticleName || item.productName,
         replacement_article_number: item.replacementArticleNumber,
         replacement_article_name: item.replacementArticleName,
+        added: item.isAddedLine || undefined,
       });
     }
 
