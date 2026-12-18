@@ -1,287 +1,259 @@
 @use "../../styles.scss";
 
-header {
+// Floating glass toolbar (macOS-style)
+// Bleibt innerhalb der reservierten 70px (body margin-top, Sidebar top: 70px),
+// damit kein Seitenlayout verrutscht.
+header.glass-bar {
+  --bar-height: 54px;
+  --bar-inset: 8px;
+  --glass-fill: rgba(250, 250, 252, 0.62);
+  --glass-ink: #1d1d1f;
+  --glass-ink-soft: rgba(29, 29, 31, 0.72);
+  --glass-hover: rgba(0, 0, 0, 0.06);
+  --glass-press: rgba(0, 0, 0, 0.1);
+  --glass-focus: #0a84ff;
+
   position: fixed;
-  top: 0;
+  top: var(--bar-inset);
   left: 0;
   right: 0;
+  z-index: 999;
+  margin: 0 auto;
+  width: min(1200px, calc(100% - 2 * var(--bar-inset) - 32px));
+  height: var(--bar-height);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 20px 40px;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(25px) saturate(180%);
-  -webkit-backdrop-filter: blur(25px) saturate(180%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 
-    0 8px 32px rgba(31, 38, 135, 0.15),
-    0 4px 16px rgba(0, 0, 0, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  width: 100%;
-  z-index: 999;
+  gap: 12px;
+  padding: 0 7px 0 16px;
   box-sizing: border-box;
-  min-height: 70px;
-  height: 70px;
-  transition: all 0.3s ease;
+  border-radius: calc(var(--bar-height) / 2);
 
-  // Logo Container
+  background: var(--glass-fill);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  // Haarlinie außen + Lichtkante oben innen, wie bei macOS-Fenstern
+  border: 0.5px solid rgba(0, 0, 0, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.18),
+    0 1px 2px rgba(0, 0, 0, 0.06),
+    0 10px 30px -8px rgba(0, 0, 0, 0.22);
+  color: var(--glass-ink);
+  font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  // Logo
   .logo-container {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 10px;
     flex-shrink: 1;
     min-width: 0;
-    cursor: pointer;
-    transition: transform 0.2s ease;
-
-    &:hover {
-      transform: scale(1.05);
-    }
+    height: 100%;
 
     .header-logo {
       flex-shrink: 0;
-      height: 50px;
+      height: 40px;
       width: auto;
-      max-width: 200px;
+      max-width: 160px;
       object-fit: contain;
-      filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.1));
+      cursor: pointer;
     }
 
     .dev-badge {
       flex-shrink: 1;
       min-width: 0;
-      max-width: min(55vw, 360px);
+      max-width: min(50vw, 340px);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      padding: 0.25rem 0.65rem;
-      border-radius: 6px;
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.02em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
       line-height: 1.2;
-      color: #1a1a1a;
-      background: #f5c542;
-      border: 1px solid #d4a017;
+      color: #5c4100;
+      background: rgba(255, 196, 0, 0.32);
+      border: 0.5px solid rgba(180, 130, 0, 0.35);
       cursor: default;
       user-select: none;
     }
   }
 
-  img {
-    height: 50px;
+  // Gemeinsame Basis für Toolbar-Buttons
+  .burger-button,
+  .hamburger-menu,
+  .login-button {
+    appearance: none;
+    -webkit-appearance: none;
+    margin: 0;
+    border: none;
+    background: transparent;
+    color: var(--glass-ink);
+    font: inherit;
     cursor: pointer;
-    flex-shrink: 0;
-    display: flex;
+    display: inline-flex;
     align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease;
+
+    &:hover {
+      background: var(--glass-hover);
+    }
+
+    &:active {
+      background: var(--glass-press);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--glass-focus);
+      outline-offset: 2px;
+    }
   }
 
-  // User Actions Container
   .user-actions {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 2px;
     flex-shrink: 0;
-    margin-left: auto; // Ensure it's pushed to the right
+    margin-left: auto;
   }
 
-  // Hamburger Menu Styles
-  .hamburger-menu {
-    cursor: pointer;
-    padding: 10px;
-    border-radius: 12px;
-    transition: all 0.3s ease;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(255, 255, 255, 0.15);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    width: 44px;
-    height: 44px;
-    box-sizing: border-box;
-    backdrop-filter: blur(10px);
-    box-shadow: 
-      0 4px 16px rgba(0, 0, 0, 0.1),
-      inset 0 1px 0 rgba(255, 255, 255, 0.2);
-
-    &:hover {
-      background: rgba(255, 255, 255, 0.25);
-      transform: translateY(-2px);
-      box-shadow: 
-        0 8px 25px rgba(0, 0, 0, 0.15),
-        inset 0 1px 0 rgba(255, 255, 255, 0.3);
-    }
-
-    .hamburger-icon {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      width: 24px;
-      height: 18px;
-      justify-content: space-between;
-
-      span {
-        display: block;
-        width: 100%;
-        height: 2px;
-        background-color: rgba(0, 0, 0, 0.8);
-        border-radius: 1px;
-        transition: all 0.3s ease;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-      }
-    }
-  }
-
-  .dashboard-container {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    flex-shrink: 0;
-
-    .logout-container {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      cursor: pointer;
-      padding: 10px 15px;
-      border-radius: 12px;
-      transition: all 0.3s ease;
-      white-space: nowrap;
-      background: rgba(255, 255, 255, 0.15);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      backdrop-filter: blur(10px);
-      box-shadow: 
-        0 4px 16px rgba(0, 0, 0, 0.1),
-        inset 0 1px 0 rgba(255, 255, 255, 0.2);
-
-      &:hover {
-        background: rgba(255, 255, 255, 0.25);
-        transform: translateY(-2px);
-        box-shadow: 
-          0 8px 25px rgba(0, 0, 0, 0.15),
-          inset 0 1px 0 rgba(255, 255, 255, 0.3);
-      }
-
-      img {
-        height: 24px;
-        width: 24px;
-        flex-shrink: 0;
-        filter: brightness(0) saturate(100%) invert(20%) sepia(0%) saturate(0%) hue-rotate(0deg) brightness(0.8) contrast(1);
-      }
-
-      span {
-        font-size: 14px;
-        font-weight: 500;
-        color: rgba(0, 0, 0, 0.8);
-        line-height: 1;
-      }
-    }
-  }
-
-  .login-container {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    flex-shrink: 0;
-    margin-left: auto; // Push to the right
-
-    .login-button {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      cursor: pointer;
-      padding: 12px 24px;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.2);
-      color: rgba(0, 0, 0, 0.8);
-      transition: all 0.3s ease;
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      font-size: 14px;
-      font-weight: 600;
-      white-space: nowrap;
-      box-sizing: border-box;
-      line-height: 1;
-      backdrop-filter: blur(10px);
-      box-shadow: 
-        0 4px 16px rgba(0, 0, 0, 0.1),
-        inset 0 1px 0 rgba(255, 255, 255, 0.2);
-
-      &:hover {
-        transform: translateY(-2px);
-        background: rgba(255, 255, 255, 0.3);
-        box-shadow: 
-          0 8px 25px rgba(0, 0, 0, 0.15),
-          inset 0 1px 0 rgba(255, 255, 255, 0.3);
-      }
-
-      svg {
-        width: 20px;
-        height: 20px;
-        flex-shrink: 0;
-        filter: brightness(0) saturate(100%) invert(20%) sepia(0%) saturate(0%) hue-rotate(0deg) brightness(0.8) contrast(1);
-      }
-
-      span {
-        font-size: 14px;
-        font-weight: 600;
-        line-height: 1;
-      }
-    }
-  }
-
+  // Warenkorb
   .burger-button {
     position: relative;
-    cursor: pointer;
-    padding: 10px;
-    border-radius: 12px;
-    transition: all 0.3s ease;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(255, 255, 255, 0.15);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    width: 44px;
-    height: 44px;
-    box-sizing: border-box;
-    backdrop-filter: blur(10px);
-    box-shadow: 
-      0 4px 16px rgba(0, 0, 0, 0.1),
-      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
 
-    &:hover {
-      background: rgba(255, 255, 255, 0.25);
-      transform: translateY(-2px);
-      box-shadow: 
-        0 8px 25px rgba(0, 0, 0, 0.15),
-        inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    &.is-open {
+      background: var(--glass-press);
     }
 
     img {
-      height: 24px;
-      width: 24px;
-      filter: brightness(0) saturate(100%) invert(20%) sepia(0%) saturate(0%) hue-rotate(0deg) brightness(0.8) contrast(1);
+      width: 22px;
+      height: 22px;
+      // PNG ist hell – auf Toolbar-Tintenfarbe abdunkeln
+      filter: brightness(0);
+      opacity: 0.78;
     }
 
     .cart-badge {
       position: absolute;
-      top: 0;
-      right: 0;
-      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-      color: white;
-      border-radius: 50%;
-      width: 20px;
-      height: 20px;
+      top: 3px;
+      right: 1px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      box-sizing: border-box;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 12px;
-      font-weight: bold;
-      transform: translate(25%, -25%);
-      box-shadow: 0 2px 8px rgba(239, 68, 68, 0.4);
+      border-radius: 999px;
+      background: #ff3b30;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1;
+      box-shadow: 0 0 0 2px rgba(250, 250, 252, 0.9);
+    }
+  }
+
+  // Menü
+  .hamburger-menu {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+
+    .hamburger-icon {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      width: 18px;
+      height: 12px;
+
+      span {
+        display: block;
+        width: 100%;
+        height: 1.75px;
+        border-radius: 1px;
+        background-color: var(--glass-ink-soft);
+      }
+    }
+  }
+
+  // Anmelden
+  .login-container {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+
+  .login-button {
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px 0 14px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    background: rgba(255, 255, 255, 0.55);
+    box-shadow:
+      inset 0 0 0 0.5px rgba(0, 0, 0, 0.1),
+      0 1px 2px rgba(0, 0, 0, 0.06);
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.85);
+    }
+
+    svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+  }
+
+  // Ohne Blur-Unterstützung oder bei "Transparenz reduzieren" deckend darstellen
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background: rgba(250, 250, 252, 0.96);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: rgba(250, 250, 252, 0.97);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  @media (max-width: 768px) {
+    --bar-height: 52px;
+    width: calc(100% - 2 * var(--bar-inset) - 8px);
+    padding: 0 6px 0 12px;
+
+    .logo-container .header-logo {
+      height: 36px;
+    }
+
+    .login-button {
+      width: 40px;
+      padding: 0;
+      border-radius: 50%;
+
+      span {
+        display: none;
+      }
+    }
+  }
+
+  @media (max-width: 480px) {
+    width: calc(100% - 2 * var(--bar-inset));
+
+    .logo-container .dev-badge {
+      max-width: 42vw;
     }
   }
 }
@@ -569,256 +541,238 @@ header {
   }
 }
 
-// Side Modal Styles
-.side-modal-overlay {
+// Menü-Popover: gleiches Glas wie die Navbar, schwebt rechts unter dem Menü-Button.
+// Position (top/right) und Ein-/Ausblenden steuert GSAP in header.component.ts.
+.menu-scrim {
   position: fixed;
-  top: 0;
-  left: 0;
+  inset: 0;
+  z-index: 997;
+  background: transparent;
+}
+
+.menu-popover {
+  --glass-ink: #1d1d1f;
+  --glass-ink-soft: rgba(29, 29, 31, 0.56);
+  --menu-accent: #0a84ff;
+
+  position: fixed;
+  top: 70px;
+  right: 16px;
+  z-index: 998; // unter der Navbar, damit der Button (✕) klickbar bleibt
+  width: min(288px, calc(100vw - 16px));
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  box-sizing: border-box;
+  border-radius: 20px;
+  visibility: hidden;
+  will-change: transform, opacity;
+
+  background: rgba(250, 250, 252, 0.72);
+  backdrop-filter: blur(30px) saturate(190%);
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  border: 0.5px solid rgba(0, 0, 0, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 1px 2px rgba(0, 0, 0, 0.06),
+    0 18px 50px -12px rgba(0, 0, 0, 0.32);
+  color: var(--glass-ink);
+  font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background: rgba(250, 250, 252, 0.97);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: rgba(250, 250, 252, 0.98);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  // Mitarbeiter/Admin: Bereiche in zwei Spalten
+  &--wide {
+    width: min(540px, calc(100vw - 16px));
+  }
+}
+
+.menu-sections {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  columns: 2;
+  column-gap: 6px;
+  padding-bottom: 2px;
+
+  @media (max-width: 600px) {
+    columns: 1;
+  }
+}
+
+.menu-section {
+  break-inside: avoid;
+  padding-bottom: 8px;
+}
+
+.menu-section-title {
+  margin: 0;
+  padding: 6px 10px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--glass-ink-soft);
+}
+
+.menu-footer {
+  flex-shrink: 0;
+}
+
+.menu-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 12px;
+  min-width: 0;
+}
+
+.menu-avatar {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #a5a5aa 0%, #86868b 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.menu-user-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.menu-user-name {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  // lange Namen/E-Mails dürfen auf max. 2 Zeilen umbrechen
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.menu-user-role {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--glass-ink-soft);
+}
+
+.menu-separator {
+  height: 0.5px;
+  margin: 0 10px 6px;
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.menu-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menu-item {
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
-  height: 100%;
-  background-color: rgba(0, 0, 0, 0.5);
-  z-index: 1002;
-  backdrop-filter: blur(5px);
-  animation: fadeIn 0.3s ease;
+  box-sizing: border-box;
+  height: 34px;
+  margin: 0;
+  padding: 0 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--glass-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
 
-  .side-modal {
-    position: fixed;
-    top: 0;
-    right: 0;
-    width: 300px;
-    height: 100%;
-    background: white;
-    box-shadow: -5px 0 20px rgba(0, 0, 0, 0.2);
-    animation: slideIn 0.3s ease;
-    display: flex;
-    flex-direction: column;
+  span {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
-    .side-modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 20px;
-      border-bottom: 1px solid #e5e7eb;
-      background: #f9fafb;
+  mat-icon {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    line-height: 18px;
+    color: rgba(29, 29, 31, 0.62);
+  }
 
-      h3 {
-        margin: 0;
-        color: #1f2937;
-        font-size: 1.25rem;
-        font-weight: 600;
-      }
+  // aktuelle Seite: dezent in Akzentfarbe
+  &.is-current {
+    background: rgba(10, 132, 255, 0.12);
+    color: #0060c7;
 
-      .close-side-modal {
-        background: none;
-        border: none;
-        font-size: 1.5rem;
-        cursor: pointer;
-        color: #6b7280;
-        width: 30px;
-        height: 30px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 50%;
-        transition: background-color 0.2s;
-
-        &:hover {
-          background-color: #e5e7eb;
-        }
-      }
-    }
-
-    // Benutzerinformation Styles
-    .user-info {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 20px;
-      border-bottom: 1px solid #e5e7eb;
-      background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-
-      .user-avatar {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 48px;
-        height: 48px;
-        background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
-        border-radius: 50%;
-        flex-shrink: 0;
-
-        svg {
-          width: 24px;
-          height: 24px;
-          color: white;
-        }
-      }
-
-      .user-details {
-        flex: 1;
-        min-width: 0;
-
-        .user-name {
-          font-size: 16px;
-          font-weight: 600;
-          color: #1f2937;
-          margin-bottom: 4px;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-
-        .user-role {
-          font-size: 14px;
-          color: #6b7280;
-          font-weight: 500;
-        }
-      }
-    }
-
-    .side-modal-content {
-      flex: 1;
-      padding: 20px;
-
-      .side-modal-item {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 15px;
-        border-radius: 8px;
-        cursor: pointer;
-        transition: background-color 0.2s;
-        margin-bottom: 8px;
-
-        &:hover {
-          background-color: #f3f4f6;
-        }
-
-        &:last-child {
-          margin-bottom: 0;
-        }
-
-        img {
-          width: 24px;
-          height: 24px;
-          filter: brightness(0) saturate(100%) invert(40%) sepia(0%) saturate(0%) hue-rotate(0deg) brightness(0.8) contrast(1);
-        }
-
-        span {
-          font-size: 16px;
-          font-weight: 500;
-          color: #374151;
-        }
-      }
+    mat-icon {
+      color: #0a84ff;
     }
   }
-}
 
-// Animations
-@keyframes slideIn {
-  from {
-    transform: translateX(100%);
+  img {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    filter: brightness(0);
+    opacity: 0.72;
   }
-  to {
-    transform: translateX(0);
-  }
-}
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
+  // macOS-Menü-Highlight
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    background: var(--menu-accent);
+    color: #fff;
+
+    img {
+      filter: brightness(0) invert(1);
+      opacity: 1;
+    }
+
+    mat-icon {
+      color: #fff;
+    }
   }
-  to {
-    opacity: 1;
+
+  &--destructive {
+    color: #d70015;
+
+    &:hover,
+    &:focus-visible {
+      background: #ff3b30;
+      color: #fff;
+    }
   }
 }
 
 // Responsive Design
 @media (max-width: 768px) {
-  header {
-    padding: 20px 20px;
-    min-height: 70px;
-    height: 70px;
-  }
-
-  body {
-    margin-top: 70px; // Account for fixed header
-  }
-
-  .user-actions {
-    gap: 8px;
-  }
-
-  .burger-button {
-    width: 40px;
-    height: 40px;
-    padding: 8px;
-
-    img {
-      height: 20px;
-      width: 20px;
-    }
-  }
-
-  .hamburger-menu {
-    width: 40px;
-    height: 40px;
-    padding: 8px;
-
-    .hamburger-icon {
-      width: 20px;
-      height: 16px;
-      gap: 3px;
-
-      span {
-        height: 2px;
-      }
-    }
-  }
-
-  .dashboard-container {
-    gap: 10px;
-
-    .logout-container {
-      padding: 8px 12px;
-
-      span {
-        display: none;
-      }
-    }
-  }
-
-  .login-container {
-    margin-left: auto; // Ensure it stays on the right
-  }
-  
-  .login-container .login-button {
-    padding: 8px 15px;
-    font-size: 13px;
-
-    span {
-      display: none;
-    }
-
-    svg {
-      width: 18px;
-      height: 18px;
-    }
-  }
-
-  .burger-button {
-    padding: 8px;
-
-    img {
-      height: 24px;
-      width: 24px;
-    }
-  }
-
-  .side-modal-overlay .side-modal {
-    width: 280px;
-  }
-
   .login-modal-overlay .login-modal-content {
     padding: 1.5rem;
     margin: 1rem;
@@ -826,79 +780,5 @@ header {
     .form-container .form-header h2 {
       font-size: 1.25rem;
     }
-  }
-}
-
-@media (max-width: 480px) {
-  header {
-    padding: 20px 15px;
-    min-height: 70px;
-    height: 70px;
-  }
-
-  body {
-    margin-top: 70px; // Account for fixed header
-  }
-
-  img {
-    height: 40px;
-  }
-
-  .user-actions {
-    gap: 6px;
-  }
-
-  .burger-button {
-    width: 36px;
-    height: 36px;
-    padding: 6px;
-
-    img {
-      height: 18px;
-      width: 18px;
-    }
-  }
-
-  .hamburger-menu {
-    width: 36px;
-    height: 36px;
-    padding: 6px;
-
-    .hamburger-icon {
-      width: 18px;
-      height: 14px;
-      gap: 2px;
-
-      span {
-        height: 2px;
-      }
-    }
-  }
-
-  .login-container {
-    margin-left: auto; // Ensure it stays on the right
-  }
-  
-  .login-container .login-button {
-    padding: 6px 12px;
-    font-size: 12px;
-
-    svg {
-      width: 16px;
-      height: 16px;
-    }
-  }
-
-  .burger-button {
-    padding: 6px;
-
-    img {
-      height: 20px;
-      width: 20px;
-    }
-  }
-
-  .side-modal-overlay .side-modal {
-    width: 260px;
   }
 }

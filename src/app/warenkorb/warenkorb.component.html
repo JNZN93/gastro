@@ -1,169 +1,136 @@
-@if (isVisible) {
-<div class="cart-overlay" (click)="closeWarenkorb()"></div>
-<div class="cart-container">
-  <!-- Header -->
-  <div class="cart-header">
-    <div class="header-content">
-      <h1 class="cart-title">
-        <svg class="cart-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4m0 0L7 13m0 0l-2.5 5M7 13l2.5 5m6-5v6a2 2 0 01-2 2H9a2 2 0 01-2-2v-6m8 0V9a2 2 0 00-2-2H9a2 2 0 00-2 2v4.01"/>
-        </svg>
-        <span>Kommissionierauftrag</span>
-      </h1>
-      <button class="close-button" (click)="closeWarenkorb()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-        </svg>
-      </button>
+@if (rendered) {
+<div class="cart-scrim" (click)="closeWarenkorb()" aria-hidden="true"></div>
+
+<!-- Glas-Popover, öffnet aus dem Warenkorb-Button heraus (Animation in warenkorb.component.ts) -->
+<section #cartPanel class="cart-popover" role="dialog" aria-labelledby="cart-title">
+  <header class="cart-head cart-reveal">
+    <div class="cart-head-text">
+      <h2 class="cart-title" id="cart-title">Kommissionierauftrag</h2>
+      <p class="cart-subtitle">
+        @if (globalService.warenkorb.length === 0) {
+          Noch keine Artikel
+        } @else if (globalService.warenkorb.length === 1) {
+          1 Position
+        } @else {
+          {{ globalService.warenkorb.length }} Positionen
+        }
+      </p>
     </div>
-  </div>
+    <button type="button" class="cart-close" (click)="closeWarenkorb()" aria-label="Warenkorb schließen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/>
+      </svg>
+    </button>
+  </header>
 
-  <!-- Cart Content -->
-  <div class="cart-content">
-    @if (this.globalService.warenkorb.length > 0) {
-    <!-- Clear Cart Button -->
-    <div class="clear-cart-section">
-      <button class="clear-cart-button" (click)="clearCart()" title="Warenkorb leeren">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-        </svg>
-        <span class="clear-text-desktop">Warenkorb leeren</span>
-        <span class="clear-text-mobile">Leeren</span>
-      </button>
-    </div>
-
-    <!-- Items List -->
-    <div class="items-section">
-      @for (artikel of this.globalService.warenkorb; track artikel.id) {
-      <div class="cart-item">
-        <div class="item-content">
-          <!-- Thumbnail Image -->
-          <div class="item-thumbnail">
-            @if (artikel.main_image_url) {
-              <img [src]="artikel.main_image_url" [alt]="artikel.article_text" class="thumbnail-image">
-            } @else {
-              <div class="thumbnail-placeholder">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 00-2 2v4.01"/>
-                </svg>
-              </div>
-            }
-          </div>
-          
-          <!-- Right side content -->
-          <div class="item-right-content">
-            <div class="item-info">
-              <h3 class="item-title">{{ artikel.article_text }}</h3>
-              <p class="item-number">Art.-Nr: {{ artikel.article_number }}</p>
-            </div>
-            
-            <div class="item-actions">
-              <div class="quantity-controls">
-                <button class="quantity-btn minus" (click)="reduceQuantity(artikel)">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/>
-                  </svg>
-                </button>
-                <span class="quantity-display">{{artikel.quantity}}</span>
-                <button class="quantity-btn plus" (click)="increaseQuantity(artikel)">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                  </svg>
-                </button>
-              </div>
-              <button class="remove-btn" (click)="removeItem(artikel)" title="Entfernen">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-      }
-    </div>
-
-    <!-- Delivery Options -->
-    <div class="delivery-section">
-      <div class="delivery-toggle">
-        <button class="toggle-btn" [class.active]="isDelivery" (click)="toggleDelivery('delivery')">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"/>
-          </svg>
-          <span>Lieferung</span>
-        </button>
-        <button class="toggle-btn" [class.active]="!isDelivery" (click)="toggleDelivery('pickup')">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-          </svg>
-          <span>Abholung</span>
-        </button>
-      </div>
-
-      <!-- Address Form -->
-      @if (isDelivery) {
-      <div class="form-section">
-        <h3 class="form-title">Lieferadresse</h3>
-        <div class="form-grid">
-          <div class="form-group">
-            <input [(ngModel)]="street" type="text" placeholder="Straße und Hausnummer" class="form-input">
-          </div>
-          <div class="form-group">
-            <input [(ngModel)]="zipCode" type="number" placeholder="PLZ" class="form-input">
-          </div>
-          <div class="form-group">
-            <input [(ngModel)]="city" type="text" placeholder="Stadt" class="form-input">
-          </div>
-        </div>
-      </div>
-      }
-
-      <!-- Date and Notes -->
-      <div class="form-section">
-        <h3 class="form-title">{{ isDelivery ? 'Lieferdatum' : 'Abholdatum' }} <span class="required-mark" aria-hidden="true">*</span></h3>
-        <div class="form-group">
-          <input [(ngModel)]="delivery_date"
-                 (ngModelChange)="onDeliveryDateChange()"
-                 type="date"
-                 class="form-input"
-                 [class.form-input-invalid]="dateInvalid && !delivery_date"
-                 required
-                 aria-required="true">
-          @if (dateInvalid && !delivery_date) {
-            <p class="date-required-hint">{{ isDelivery ? 'Lieferdatum' : 'Abholdatum' }} ist ein Pflichtfeld.</p>
+  @if (globalService.warenkorb.length > 0) {
+  <div class="cart-scroll">
+    <!-- Artikel -->
+    <ul class="cart-items cart-reveal">
+      @for (artikel of globalService.warenkorb; track artikel.id) {
+      <li class="cart-item">
+        <div class="item-thumb">
+          @if (artikel.main_image_url) {
+            <img [src]="artikel.main_image_url" [alt]="artikel.article_text">
+          } @else {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+              <rect x="3.5" y="4.5" width="17" height="15" rx="3" stroke-width="1.6"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M4 16l4.5-4.5a2 2 0 012.8 0L16 16m-1.5-1.5l1.3-1.3a2 2 0 012.8 0L20 14.5"/>
+            </svg>
           }
         </div>
-        
-        <h3 class="form-title">Anmerkungen</h3>
-        <div class="form-group">
-          <textarea [(ngModel)]="customer_notes" placeholder="Zusätzliche Informationen..." class="form-textarea"></textarea>
+
+        <div class="item-text">
+          <p class="item-title">{{ artikel.article_text }}</p>
+          <p class="item-number">Art.-Nr. {{ artikel.article_number }}</p>
         </div>
-      </div>
 
+        <div class="item-controls">
+          <div class="stepper" role="group" [attr.aria-label]="'Menge für ' + artikel.article_text">
+            <button type="button" class="stepper-btn" (click)="reduceQuantity(artikel)" aria-label="Menge verringern">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2.4" d="M6 12h12"/></svg>
+            </button>
+            <span class="stepper-value" aria-live="polite">{{ artikel.quantity }}</span>
+            <button type="button" class="stepper-btn" (click)="increaseQuantity(artikel)" aria-label="Menge erhöhen">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="2.4" d="M12 6v12M6 12h12"/></svg>
+            </button>
+          </div>
+          <button type="button" class="item-remove" (click)="removeItem(artikel)" [attr.aria-label]="artikel.article_text + ' entfernen'" title="Entfernen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+            </svg>
+          </button>
+        </div>
+      </li>
+      }
+    </ul>
 
-
-      <!-- Order Button -->
-      <div class="order-section">
-        <button class="order-button" (click)="sendOrder()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-          </svg>
-          <span>Auftrag absenden</span>
+    <!-- Lieferung / Abholung -->
+    <div class="cart-options cart-reveal">
+      <div class="segmented" role="group" aria-label="Lieferart">
+        <button type="button" class="segment" [class.is-active]="isDelivery" [attr.aria-pressed]="isDelivery" (click)="toggleDelivery('delivery')">
+          Lieferung
+        </button>
+        <button type="button" class="segment" [class.is-active]="!isDelivery" [attr.aria-pressed]="!isDelivery" (click)="toggleDelivery('pickup')">
+          Abholung
         </button>
       </div>
-    </div>
 
-    } @else {
-    <!-- Empty State -->
-    <div class="empty-state">
-      <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4m0 0L7 13m0 0l-2.5 5M7 13l2.5 5m6-5v6a2 2 0 01-2 2H9a2 2 0 01-2-2v-6m8 0V9a2 2 0 00-2-2H9a2 2 0 00-2 2v4.01"/>
-      </svg>
-      <h3>Dein Warenkorb ist leer</h3>
-      <p>Füge Artikel aus dem Katalog hinzu, um zu beginnen.</p>
+      @if (isDelivery) {
+      <fieldset class="field-group">
+        <legend class="field-legend">Lieferadresse</legend>
+        <label class="field">
+          <span class="field-label">Straße und Hausnummer</span>
+          <input [(ngModel)]="street" type="text" class="field-input" autocomplete="street-address">
+        </label>
+        <div class="field-row">
+          <label class="field field--zip">
+            <span class="field-label">PLZ</span>
+            <input [(ngModel)]="zipCode" type="number" class="field-input" autocomplete="postal-code">
+          </label>
+          <label class="field">
+            <span class="field-label">Stadt</span>
+            <input [(ngModel)]="city" type="text" class="field-input" autocomplete="address-level2">
+          </label>
+        </div>
+      </fieldset>
+      }
+
+      <label class="field">
+        <span class="field-label">{{ isDelivery ? 'Lieferdatum' : 'Abholdatum' }} <span class="required-mark" aria-hidden="true">*</span></span>
+        <input [(ngModel)]="delivery_date"
+               (ngModelChange)="onDeliveryDateChange()"
+               type="date"
+               class="field-input"
+               [class.is-invalid]="dateInvalid && !delivery_date"
+               required
+               aria-required="true">
+        @if (dateInvalid && !delivery_date) {
+          <span class="field-hint">Bitte ein {{ isDelivery ? 'Lieferdatum' : 'Abholdatum' }} wählen.</span>
+        }
+      </label>
+
+      <label class="field">
+        <span class="field-label">Anmerkungen</span>
+        <textarea [(ngModel)]="customer_notes" class="field-input field-input--area" placeholder="Optional"></textarea>
+      </label>
     </div>
-    }
   </div>
-  
-</div>
+
+  <footer class="cart-foot cart-reveal">
+    <button type="button" class="cart-clear" (click)="clearCart()">Warenkorb leeren</button>
+    <button type="button" class="cart-submit" (click)="sendOrder()">Auftrag absenden</button>
+  </footer>
+  } @else {
+  <div class="cart-empty cart-reveal">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M3 4h2l2.2 10.2a2 2 0 002 1.6h7.6a2 2 0 001.9-1.4L21 8H6.2"/>
+      <circle cx="9.5" cy="19.5" r="1.3" stroke-width="1.6"/>
+      <circle cx="17" cy="19.5" r="1.3" stroke-width="1.6"/>
+    </svg>
+    <p class="cart-empty-title">Dein Warenkorb ist leer</p>
+    <p class="cart-empty-text">Füge Artikel aus dem Katalog hinzu, um einen Auftrag zu starten.</p>
+  </div>
+  }
+</section>
 }

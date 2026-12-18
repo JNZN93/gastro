@@ -5,7 +5,8 @@
 
 section {
     box-sizing: border-box;
-    margin-top: 100px;
+    // mittig unter der schwebenden Navbar
+    margin: 100px auto 0;
     padding: 20px;
     width: 100%;
     min-height: calc(100vh - 200px);
@@ -21,6 +22,9 @@ ul {
 .go-back-con {
     position: fixed;
     top: 100px;
+    left: 0;
+    right: 0;
+    margin: 0 auto;
     width: 100%;
     display: flex;
     justify-content: flex-end;

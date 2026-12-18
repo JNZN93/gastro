@@ -1,7 +1,7 @@
-<header>
+<header class="glass-bar">
     <!-- Logo on the left side -->
     <div class="logo-container">
-        <img src="logo.webp" alt="Logo" class="header-logo" (click)="navigateToHome()">
+        <img src="logo.webp" alt="Gastro Depot Worms – Startseite" class="header-logo" (click)="navigateToHome()">
         @if (showDevBadge) {
             <span class="dev-badge" [attr.title]="devBadgeTitle">{{ devBadgeLabel }}</span>
         }
@@ -10,13 +10,13 @@
     <!-- Für nicht eingeloggte Benutzer -->
     @if(globalService.isUserLoggedIn === false && !shouldHideElement()) {
         <div class="login-container">
-            <div (click)="openLoginModal()" class="login-button">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <button type="button" (click)="openLoginModal()" class="login-button">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                     <path d="M20 21V19C20 17.9391 19.5786 16.9217 18.8284 16.1716C18.0783 15.4214 17.0609 15 16 15H8C6.93913 15 5.92172 15.4214 5.17157 16.1716C4.42143 16.9217 4 17.9391 4 19V21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                     <circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
                 <span>Anmelden</span>
-            </div>
+            </button>
         </div>
     }
 
@@ -25,66 +25,77 @@
         <div class="user-actions">
             <!-- Warenkorb nur wenn nicht auf Admin-Seite -->
             @if (!shouldHideElementAdmin()) {
-                <div class="burger-button" (click)="toggleWarenkorb()">
+                <button type="button" class="burger-button" [class.is-open]="cartOpen" (click)="toggleWarenkorb($event)"
+                        [attr.aria-expanded]="cartOpen"
+                        [attr.aria-label]="'Warenkorb öffnen' + (globalService.warenkorb.length > 0 ? ' (' + globalService.warenkorb.length + ' Artikel)' : '')">
                     <img src="shoppingcart.png" alt="">
                     @if (this.globalService.warenkorb.length > 0) {
-                        <div class="cart-badge">{{ this.globalService.warenkorb.length }}</div>
+                        <span class="cart-badge">{{ this.globalService.warenkorb.length }}</span>
                     }
-                </div>
+                </button>
             }
-            
+
             <!-- Hamburger Menu Button -->
-            <div class="hamburger-menu" (click)="toggleSideModal()">
-                <div class="hamburger-icon">
+            <button #menuButton type="button" class="hamburger-menu" [class.is-open]="showSideModal" (click)="toggleSideModal($event)"
+                    [attr.aria-label]="showSideModal ? 'Menü schließen' : 'Menü öffnen'"
+                    [attr.aria-expanded]="showSideModal" aria-controls="header-menu">
+                <span class="hamburger-icon" aria-hidden="true">
                     <span></span>
                     <span></span>
                     <span></span>
-                </div>
-            </div>
+                </span>
+            </button>
         </div>
     }
 </header>
 
-<!-- Side Modal für Dashboard und Abmelden -->
-@if (showSideModal && globalService.isUserLoggedIn === true) {
-<div class="side-modal-overlay" (click)="closeSideModal()">
-    <div class="side-modal" (click)="$event.stopPropagation()">
-        <div class="side-modal-header">
-            <h3>Menü</h3>
-            <button class="close-side-modal" (click)="closeSideModal()">×</button>
+<!-- Menü-Popover (Glas, öffnet aus dem Menü-Button heraus – Animation in header.component.ts) -->
+@if (globalService.isUserLoggedIn === true) {
+    @if (showSideModal) {
+        <div class="menu-scrim" (click)="closeSideModal()" aria-hidden="true"></div>
+    }
+    <nav #menuPanel class="menu-popover" [class.menu-popover--wide]="navGroups.length > 0" id="header-menu"
+         aria-label="Benutzermenü" [attr.aria-hidden]="!showSideModal">
+        <div class="menu-user menu-reveal">
+            <span class="menu-avatar" aria-hidden="true">{{ userInitials }}</span>
+            <span class="menu-user-text">
+                <span class="menu-user-name">{{ globalService.getUserName() }}</span>
+                <span class="menu-user-role">{{ globalService.getUserRole() === 'admin' ? 'Administrator' : globalService.getUserRole() === 'employee' ? 'Mitarbeiter' : 'Kunde' }}</span>
+            </span>
         </div>
-        
-        <!-- Benutzerinformation -->
-        <div class="user-info">
-            <div class="user-avatar">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M20 21V19C20 17.9391 19.5786 16.9217 18.8284 16.1716C18.0783 15.4214 17.0609 15 16 15H8C6.93913 15 5.92172 15.4214 5.17157 16.1716C4.42143 16.9217 4 17.9391 4 19V21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                    <circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-            </div>
-            <div class="user-details">
-                <div class="user-name">{{ globalService.getUserName() }}</div>
-                <div class="user-role">{{ globalService.getUserRole() === 'admin' ? 'Administrator' : globalService.getUserRole() === 'employee' ? 'Mitarbeiter' : 'Kunde' }}</div>
-            </div>
-        </div>
-        
-        <div class="side-modal-content">
-            @if (this.globalService.isAdmin || this.globalService.getUserRole() === 'employee') {
-                @if (!shouldHideElementAdmin()) {
-                    <div class="side-modal-item" (click)="navigateToAdmin(); closeSideModal()">
-                        <img src="dashboard.png" alt="">
-                        <span>Dashboard</span>
-                    </div>
+
+        <div class="menu-separator menu-reveal" role="separator"></div>
+
+        <!-- Bereiche je nach Rolle (ersetzt die frühere linke Sidebar) -->
+        @if (navGroups.length > 0) {
+            <div class="menu-sections">
+                @for (group of navGroups; track group.id) {
+                    <section class="menu-section menu-reveal" [attr.aria-labelledby]="'menu-group-' + group.id">
+                        <h3 class="menu-section-title" [id]="'menu-group-' + group.id">{{ group.label }}</h3>
+                        @for (item of group.items; track item.route) {
+                            <a class="menu-item" [class.is-current]="isNavItemActive(item)"
+                               [attr.href]="item.route"
+                               [attr.aria-current]="isNavItemActive(item) ? 'page' : null"
+                               [attr.tabindex]="showSideModal ? 0 : -1"
+                               (click)="onNavItemClick($event, item.route)">
+                                <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
+                                <span>{{ item.label }}</span>
+                            </a>
+                        }
+                    </section>
                 }
-            }
-            
-            <div class="side-modal-item" (click)="openModal(); closeSideModal()">
+            </div>
+            <div class="menu-separator menu-reveal" role="separator"></div>
+        }
+
+        <div class="menu-footer menu-reveal">
+            <button type="button" class="menu-item menu-item--destructive" [attr.tabindex]="showSideModal ? 0 : -1"
+                    (click)="onMenuAction('logout')">
                 <img src="logout.png" alt="">
                 <span>Abmelden</span>
-            </div>
+            </button>
         </div>
-    </div>
-</div>
+    </nav>
 }
 
 @if (showModal) {

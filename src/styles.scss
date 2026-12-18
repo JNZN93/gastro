@@ -1,10 +1,8 @@
 
 :root {
-    --staff-sidebar-width: 252px;
-}
-
-body.staff-sidebar-collapsed {
-    --staff-sidebar-width: 72px;
+    // App-Hintergrund: gleiche Fläche wie die Seiten-Container,
+    // damit hinter der schwebenden Navbar kein Farbstreifen entsteht
+    --app-bg: #f8fafc;
 }
 
 body, html{
@@ -30,7 +28,7 @@ html:has(body.picking-board-mode) {
 }
 
 body {
-    background-color: #dadada;
+    background-color: var(--app-bg);
     min-height: calc(100vh - 100px);
     overflow-x: hidden; // Verhindert horizontale Scrollbars
     margin-top: 70px; // Account for fixed header

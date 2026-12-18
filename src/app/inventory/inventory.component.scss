@@ -8,7 +8,8 @@
   box-sizing: border-box !important;
   padding: 2rem;
   max-width: 1400px;
-  margin: 3rem auto 0;
+  // 70px = Zone der schwebenden Navbar, wie auf den anderen Seiten
+  margin: 70px auto 0;
   background: #f8fafc;
   min-height: 100vh;
   width: 100% !important;
@@ -1266,7 +1267,7 @@
   .inventory-container {
     box-sizing: border-box !important;
     padding: 1.5rem;
-    margin: 1rem auto 0;
+    margin: 70px auto 0;
     width: 100% !important;
     max-width: 100vw;
 
@@ -1302,7 +1303,7 @@
   .inventory-container {
     box-sizing: border-box !important;
     padding: 1rem;
-    margin: 0.5rem auto 0;
+    margin: 70px auto 0;
     width: 100% !important;
     max-width: 100vw;
 

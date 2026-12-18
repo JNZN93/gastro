@@ -1,4 +1,5 @@
-import { Component, NgZone, OnInit } from '@angular/core';
+import { Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { gsap } from 'gsap';
 import { ToggleCartService } from '../toggle-cart.service';
 import { Router, RouterModule } from '@angular/router';
 import { GlobalService } from '../global.service';
@@ -11,18 +12,25 @@ import { HttpClient } from '@angular/common/http';
 import { WarenkorbComponent } from '../warenkorb/warenkorb.component';
 import { environment } from '../../environments/environment';
 import { WebPushService } from '../pwa/web-push.service';
-import { clearStoredRole } from '../pwa/session-role';
+import { clearStoredRole, readStoredRole } from '../pwa/session-role';
+import { MatIconModule } from '@angular/material/icon';
+import { isStaffNavItemActive, StaffNavGroup, StaffNavItem, staffNavGroupsFor } from '../navigation/staff-nav';
 
 @Component({
   selector: 'app-header',
-  imports: [RouterModule, FormsModule, ReactiveFormsModule, CommonModule, WarenkorbComponent],
+  imports: [RouterModule, FormsModule, ReactiveFormsModule, CommonModule, WarenkorbComponent, MatIconModule],
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss'
 })
-export class HeaderComponent implements OnInit {
+export class HeaderComponent implements OnInit, OnDestroy {
   showModal = false;
   showLoginModal = false;
   showSideModal = false;
+
+  @ViewChild('menuPanel') private menuPanel?: ElementRef<HTMLElement>;
+  @ViewChild('menuButton') private menuButton?: ElementRef<HTMLElement>;
+  private menuTimeline?: gsap.core.Timeline;
+  private navGroupsCache: { role: string; groups: StaffNavGroup[] } = { role: '', groups: [] };
   isLoginMode = true;
   errorMessage: string | null = null;
   showDevBadge = false;
@@ -221,8 +229,14 @@ export class HeaderComponent implements OnInit {
   }
 
   // Existing methods
-  toggleWarenkorb() {
-    this.toggleService.toggle(); // Toggle-Funktion aufrufen
+  toggleWarenkorb(event?: MouseEvent) {
+    // Menü und Warenkorb nie gleichzeitig offen
+    if (this.showSideModal) this.closeSideModal();
+    this.toggleService.toggle(event?.currentTarget as HTMLElement | undefined);
+  }
+
+  get cartOpen(): boolean {
+    return this.toggleService.visible;
   }
 
   openModal() {
@@ -266,19 +280,175 @@ export class HeaderComponent implements OnInit {
     this.router.navigate(['/admin']);
   }
 
-  // Side Modal Methods
-  toggleSideModal() {
-    this.showSideModal = !this.showSideModal;
+  // Menü-Popover
+  get userInitials(): string {
+    const name = (this.globalService.getUserName() || '').trim();
+    if (!name) return '?';
+    const parts = name.split(/\s+/).filter(Boolean);
+    const first = parts[0]?.[0] ?? '';
+    const last = parts.length > 1 ? parts[parts.length - 1][0] : '';
+    return (first + last).toUpperCase();
+  }
+
+  toggleSideModal(event?: MouseEvent) {
     if (this.showSideModal) {
-      document.body.style.overflowY = 'hidden';
+      this.closeSideModal();
     } else {
-      document.body.style.overflowY = 'auto';
+      // detail === 0: per Tastatur (Enter/Leertaste) ausgelöst
+      this.openSideModal(event?.detail === 0);
     }
   }
 
-  closeSideModal() {
-    this.showSideModal = false;
-    document.body.style.overflowY = 'auto';
+  openSideModal(viaKeyboard = false) {
+    if (this.showSideModal) return;
+    this.toggleService.close(); // Menü und Warenkorb nie gleichzeitig offen
+    this.showSideModal = true;
+    this.ngZone.runOutsideAngular(() => this.playMenuOpen(viaKeyboard));
+  }
+
+  /** Bereiche im Menü je nach Rolle (Admin/Mitarbeiter); Kunden sehen keine. */
+  get navGroups(): StaffNavGroup[] {
+    const role = this.globalService.getUserRole() || readStoredRole() || '';
+    if (this.navGroupsCache.role !== role) {
+      this.navGroupsCache = { role, groups: staffNavGroupsFor(role) };
+    }
+    return this.navGroupsCache.groups;
+  }
+
+  isNavItemActive(item: StaffNavItem): boolean {
+    return isStaffNavItemActive(item, this.router.url);
+  }
+
+  /** Bereich öffnen: erst Menü schließen, dann navigieren, damit sich der Inhalt
+   *  nicht während der Animation ändert. Cmd/Strg/Mittelklick → neuer Tab wie gewohnt. */
+  onNavItemClick(event: MouseEvent, route: string) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    this.closeSideModal(false, () => {
+      if (route === '/admin') this.globalService.clearSelectedCustomer();
+      void this.router.navigateByUrl(route);
+    });
+  }
+
+  /** Abmelden: erst Menü schließen, dann die Rückfrage öffnen. */
+  onMenuAction(action: 'logout') {
+    this.closeSideModal(false, () => {
+      if (action === 'logout') this.openModal();
+    });
+  }
+
+  closeSideModal(restoreFocus = false, afterClose?: () => void) {
+    if (!this.showSideModal) return;
+    const panel = this.menuPanel?.nativeElement;
+    const button = this.menuButton?.nativeElement;
+    // während des Schließens keine Hover-Zustände mehr
+    if (panel) panel.style.pointerEvents = 'none';
+    const finish = () => {
+      if (panel) gsap.set(panel, { visibility: 'hidden' });
+      this.ngZone.run(() => {
+        this.showSideModal = false;
+        afterClose?.();
+      });
+      if (restoreFocus) button?.focus();
+    };
+    if (!panel || !button) {
+      finish();
+      return;
+    }
+
+    this.menuTimeline?.kill();
+    const lines = button.querySelectorAll<HTMLElement>('.hamburger-icon span');
+
+    // Eigene, kurze Schließ-Animation statt reverse(): reagiert sofort
+    this.ngZone.runOutsideAngular(() => {
+      this.menuTimeline = gsap
+        .timeline({ onComplete: finish })
+        .to(panel, { scale: 0.92, y: -4, autoAlpha: 0, duration: 0.18, ease: 'power2.out', force3D: true }, 0)
+        .to(lines, { y: 0, rotate: 0, scaleX: 1, autoAlpha: 1, duration: 0.22, ease: 'power2.out' }, 0);
+    });
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    if (this.showSideModal) this.closeSideModal(true);
+  }
+
+  @HostListener('window:resize')
+  onResize() {
+    if (this.showSideModal) this.closeSideModal();
+  }
+
+  /**
+   * Das Popover zoomt aus dem Menü-Button heraus auf (Ursprung = Button-Mitte),
+   * die Einträge blenden kurz gestaffelt ein, und das ☰ wird gleichzeitig zum ✕.
+   * Animiert werden nur transform und opacity, damit alles auf der GPU läuft
+   * und der Glas-Blur nicht pro Frame neu gezeichnet werden muss.
+   */
+  private playMenuOpen(focusFirstItem = false) {
+    const panel = this.menuPanel?.nativeElement;
+    const button = this.menuButton?.nativeElement;
+    if (!panel || !button) return;
+
+    this.menuTimeline?.kill();
+
+    const btn = button.getBoundingClientRect();
+    const bar = button.closest('header')?.getBoundingClientRect();
+    const gap = 8;
+    const top = Math.round((bar?.bottom ?? btn.bottom) + gap);
+    const right = Math.max(8, Math.round(window.innerWidth - btn.right - 2));
+
+    // rechte Kante des Popovers an der rechten Kante des Buttons ausrichten
+    panel.style.pointerEvents = '';
+    panel.style.top = `${top}px`;
+    panel.style.right = `${right}px`;
+    panel.style.maxHeight = `${Math.max(240, window.innerHeight - top - 12)}px`;
+
+    // Transform-Ursprung = Mitte des Buttons, relativ zum Popover
+    const panelWidth = panel.offsetWidth;
+    const originX = panelWidth - (window.innerWidth - right - (btn.left + btn.width / 2));
+    const originY = btn.top + btn.height / 2 - top;
+
+    const items = panel.querySelectorAll<HTMLElement>('.menu-reveal');
+    const lines = button.querySelectorAll<HTMLElement>('.hamburger-icon span');
+    const lineShift = 5.125; // (12px Icon-Höhe - 1.75px Linie) / 2
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const tl = gsap.timeline({
+      onComplete: () => {
+        // nur bei Tastaturbedienung in das Menü springen, sonst wirkt der erste Eintrag „ausgewählt“
+        if (this.showSideModal && focusFirstItem) panel.querySelector<HTMLElement>('.menu-item')?.focus({ preventScroll: true });
+      },
+    });
+
+    if (reduceMotion) {
+      tl.set(items, { autoAlpha: 1, y: 0 })
+        .fromTo(panel, { autoAlpha: 0, scale: 1, y: 0 }, { autoAlpha: 1, duration: 0.15, ease: 'none' }, 0)
+        .set(lines[0], { y: lineShift, rotate: 45 }, 0)
+        .set(lines[1], { autoAlpha: 0 }, 0)
+        .set(lines[2], { y: -lineShift, rotate: -45 }, 0);
+    } else {
+      tl.fromTo(
+          panel,
+          { transformOrigin: `${originX}px ${originY}px`, scale: 0.55, y: -4, autoAlpha: 0 },
+          { scale: 1, y: 0, autoAlpha: 1, duration: 0.38, ease: 'expo.out', force3D: true },
+          0
+        )
+        .fromTo(
+          items,
+          { autoAlpha: 0, y: -4 },
+          { autoAlpha: 1, y: 0, duration: 0.26, stagger: { amount: 0.16 }, ease: 'power2.out', force3D: true },
+          0.06
+        )
+        .to(lines[0], { y: lineShift, rotate: 45, duration: 0.32, ease: 'back.out(1.8)' }, 0)
+        .to(lines[1], { scaleX: 0, autoAlpha: 0, duration: 0.16, ease: 'power2.out' }, 0)
+        .to(lines[2], { y: -lineShift, rotate: -45, duration: 0.32, ease: 'back.out(1.8)' }, 0);
+    }
+
+    this.menuTimeline = tl;
+  }
+
+  ngOnDestroy() {
+    this.menuTimeline?.kill();
   }
 
   navigateToHome() {

@@ -4,7 +4,7 @@
   min-width: 0;
   min-height: calc(100dvh - 70px);
   margin-top: 70px;
-  background: #dadada;
+  background: var(--app-bg);
   box-sizing: border-box;
 }
 

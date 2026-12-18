@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { gsap } from 'gsap';
 import { ToggleCartService } from '../toggle-cart.service';
 import { GlobalService } from '../global.service';
 import { OrderService } from '../order.service';
@@ -13,9 +15,14 @@ import { environment } from '../../environments/environment';
   templateUrl: './warenkorb.component.html',
   styleUrl: './warenkorb.component.scss'
 })
-export class WarenkorbComponent implements OnInit {
+export class WarenkorbComponent implements OnInit, OnDestroy {
 
   isVisible = false;
+  /** bleibt während der Schließ-Animation noch gerendert */
+  rendered = false;
+  @ViewChild('cartPanel') private cartPanel?: ElementRef<HTMLElement>;
+  private cartTimeline?: gsap.core.Animation;
+  private visibilitySub?: Subscription;
   orderData = {};
   isDelivery: boolean = true; // Standardmäßig auf Lieferung gesetzt
   street: string | null = localStorage.getItem('street') ? localStorage.getItem('street') : '';
@@ -34,12 +41,120 @@ export class WarenkorbComponent implements OnInit {
 
   
 
-  constructor(private toggleService: ToggleCartService, public globalService: GlobalService, private orderService: OrderService, private dialog: MatDialog) { 
-
-    this.toggleService.isVisible$.subscribe(state => {
+  constructor(
+    private toggleService: ToggleCartService,
+    public globalService: GlobalService,
+    private orderService: OrderService,
+    private dialog: MatDialog,
+    private ngZone: NgZone,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.visibilitySub = this.toggleService.isVisible$.subscribe(state => {
       this.isVisible = state;
+      if (state) this.showPopover();
+      else this.hidePopover();
     });
+  }
 
+  ngOnDestroy(): void {
+    this.visibilitySub?.unsubscribe();
+    this.cartTimeline?.kill();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    // Escape in einem offenen Bestätigungsdialog schließt nur den Dialog
+    if (this.isVisible && this.dialog.openDialogs.length === 0) {
+      this.toggleService.close();
+      this.toggleService.anchor?.focus();
+    }
+  }
+
+  @HostListener('window:resize')
+  onResize(): void {
+    if (this.isVisible) this.toggleService.close();
+  }
+
+  /**
+   * Gleiche Bewegung wie das Benutzermenü: das Popover zoomt aus dem
+   * Warenkorb-Button heraus auf (nur transform/opacity → läuft auf der GPU),
+   * Kopf, Liste, Optionen und Fuß blenden kurz gestaffelt ein.
+   */
+  private showPopover(): void {
+    this.rendered = true;
+    this.cdr.detectChanges();
+
+    const panel = this.cartPanel?.nativeElement;
+    if (!panel) return;
+    this.cartTimeline?.kill();
+    panel.style.pointerEvents = '';
+
+    const anchor = this.toggleService.anchor;
+    const btn = anchor?.getBoundingClientRect();
+    const bar = anchor?.closest('header')?.getBoundingClientRect();
+    const top = Math.round((bar?.bottom ?? 62) + 8);
+    const width = panel.offsetWidth;
+    const anchorRight = btn ? window.innerWidth - btn.right - 2 : 16;
+    const right = Math.round(Math.min(Math.max(8, anchorRight), window.innerWidth - width - 8));
+
+    panel.style.top = `${top}px`;
+    panel.style.right = `${right}px`;
+    panel.style.maxHeight = `${Math.max(260, window.innerHeight - top - 12)}px`;
+
+    const panelLeft = window.innerWidth - right - width;
+    const originX = btn ? btn.left + btn.width / 2 - panelLeft : width - 20;
+    const originY = btn ? btn.top + btn.height / 2 - top : -20;
+    const reveals = panel.querySelectorAll<HTMLElement>('.cart-reveal');
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    this.ngZone.runOutsideAngular(() => {
+      const tl = gsap.timeline();
+      if (reduceMotion) {
+        tl.set(reveals, { autoAlpha: 1, y: 0 })
+          .fromTo(panel, { autoAlpha: 0, scale: 1, y: 0 }, { autoAlpha: 1, duration: 0.15, ease: 'none' });
+      } else {
+        tl.fromTo(
+            panel,
+            { transformOrigin: `${originX}px ${originY}px`, scale: 0.55, y: -4, autoAlpha: 0 },
+            { scale: 1, y: 0, autoAlpha: 1, duration: 0.38, ease: 'expo.out', force3D: true },
+            0
+          )
+          .fromTo(
+            reveals,
+            { autoAlpha: 0, y: -4 },
+            { autoAlpha: 1, y: 0, duration: 0.26, stagger: { amount: 0.14 }, ease: 'power2.out', force3D: true },
+            0.06
+          );
+      }
+      this.cartTimeline = tl;
+    });
+  }
+
+  private hidePopover(): void {
+    const panel = this.cartPanel?.nativeElement;
+    if (!this.rendered || !panel) {
+      this.rendered = false;
+      return;
+    }
+    this.cartTimeline?.kill();
+    panel.style.pointerEvents = 'none'; // keine Hover-Zustände während des Schließens
+
+    this.ngZone.runOutsideAngular(() => {
+      this.cartTimeline = gsap.to(panel, {
+        scale: 0.92,
+        y: -4,
+        autoAlpha: 0,
+        duration: 0.18,
+        ease: 'power2.out',
+        force3D: true,
+        onComplete: () => {
+          this.ngZone.run(() => {
+            // nur abbauen, wenn nicht inzwischen wieder geöffnet wurde
+            if (!this.isVisible) this.rendered = false;
+          });
+        },
+      });
+    });
   }
 
   ngOnInit(): void {
@@ -175,7 +290,7 @@ export class WarenkorbComponent implements OnInit {
         this.globalService.clearSelectedCustomer();
       },
       complete: () => {
-        this.isVisible = false; // Warenkorb schließen nach Abschluss
+        this.toggleService.close(); // Warenkorb schließen nach Abschluss
       }
     });
     
@@ -193,7 +308,7 @@ export class WarenkorbComponent implements OnInit {
       minWidth: '300px',
     }).afterClosed().subscribe(result => {
       if (result) {
-        this.isVisible = false;
+        this.toggleService.close();
       }
     });
   }
@@ -367,7 +482,7 @@ export class WarenkorbComponent implements OnInit {
   }
 
   closeWarenkorb(){
-    this.toggleService.toggle();
+    this.toggleService.close();
   }
 
   showOrderCompletedDialog(): void {

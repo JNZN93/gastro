@@ -121,7 +121,8 @@
 .hero-section::before {
   content: '';
   position: absolute;
-  top: 0;
+  // gleiche Oberkante wie .hero-background, sonst entsteht oben ein hellerer Streifen
+  top: -30px;
   left: 0;
   right: 0;
   bottom: 0;
