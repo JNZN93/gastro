@@ -4923,7 +4923,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
     const rowsPerPage = 26; // 26 Tabellenzeilen pro Seite, jede Zeile enthält bis zu 2 Artikel
 
     // Funktion zum Hinzufügen der Kundendaten auf jeder Seite
-    const addCustomerHeader = async (pageNumber: number, totalPages: number) => {
+    const addCustomerHeader = (pageNumber: number, totalPages: number, qrDataUrl: string | null) => {
       // Header mit Kundendaten - kompakt gestaltet
       doc.setFontSize(16);
       doc.setFont('helvetica', 'bold');
@@ -4935,9 +4935,9 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
       doc.text(`Kundennummer: ${customer.customer_number || ''}`, 14, 32);
       doc.text(`Seite ${pageNumber} von ${totalPages}`, 14, 39);
       
-      // QR-Code für Online-Bestellung hinzufügen (nur auf der ersten Seite)
-      if (pageNumber === 1) {
-        await this.addQRCodeToPDF(doc, customer.id);
+      // QR-Code für Online-Bestellung (nur auf der ersten Seite)
+      if (pageNumber === 1 && qrDataUrl) {
+        this.drawOrderQrCode(doc, qrDataUrl);
       }
       
       // Trennlinie unter Header
@@ -4979,8 +4979,12 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
     // Gesamtseitenzahl anhand der tatsächlichen Tabellenzeilen berechnen
     const totalPages = Math.ceil(tableData.length / rowsPerPage);
 
-    // Excel-ähnliche Tabelle mit jsPDF-AutoTable
-    import('jspdf-autotable').then(({ default: autoTable }) => {
+    // Excel-ähnliche Tabelle mit jsPDF-AutoTable. Der QR-Code muss vor dem Zeichnen
+    // fertig sein, sonst ist das PDF schon ausgegeben und er fehlt.
+    Promise.all([
+      import('jspdf-autotable'),
+      this.createOrderQrDataUrl(customer.customer_number)
+    ]).then(([{ default: autoTable }, qrDataUrl]) => {
       // Alle Seiten manuell erstellen
       for (let page = 0; page < totalPages; page++) {
         if (page > 0) {
@@ -4988,7 +4992,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
         }
         
         // Header auf jede Seite setzen
-        addCustomerHeader(page + 1, totalPages);
+        addCustomerHeader(page + 1, totalPages, qrDataUrl);
         
         // Zeilen (mit bis zu 2 Artikeln) für diese Seite
         const startIndex = page * rowsPerPage;
@@ -5264,195 +5268,39 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
     }
   }
 
-  // QR-Code für Online-Bestellung zum PDF hinzufügen
-  private async addQRCodeToPDF(doc: any, customerId: string): Promise<void> {
+  /**
+   * QR-Code zur Bestellseite des Kunden. Ohne gültigen Token gibt es null, dann wird
+   * die Preisliste ohne QR-Code gedruckt statt mit einem Link, der nicht funktioniert.
+   */
+  private async createOrderQrDataUrl(customerNumber: unknown): Promise<string | null> {
+    const number = String(customerNumber ?? '').trim();
+    if (!number) return null;
     try {
-      console.log('🔍 [QR-CODE] Starte QR-Code Generierung für Kunde:', customerId);
-      
-      // Token für den Kunden generieren
-      const token = await this.generateCustomerToken(customerId);
-      if (!token) {
-        console.error('❌ [QR-CODE] Konnte keinen Token generieren, verwende Fallback');
-        // Fallback: Verwende die ursprüngliche URL ohne Token
-        const baseUrl = window.location.origin;
-        const orderUrl = `${baseUrl}/customer-order/${customerId}`;
-        console.log('🔍 [QR-CODE] Fallback URL:', orderUrl);
-        
-        // QR-Code mit Fallback-URL generieren
-        const qrCodeDataUrl = await QRCode.toDataURL(orderUrl, {
-          width: 200,
-          margin: 1,
-          color: {
-            dark: '#1a365d',
-            light: '#f7fafc'
-          },
-          errorCorrectionLevel: 'H'
-        });
-        
-        // QR-Code ins PDF einfügen (vereinfachte Version)
-        const qrX = 140;
-        const qrY = 15;
-        const qrSize = 80;
-        doc.addImage(qrCodeDataUrl, 'PNG', qrX, qrY, qrSize, qrSize);
-        
-        // Wichtiger Hinweis zum Datenschutz auch im Fallback
-        const textX = qrX + (qrSize / 2);
-        doc.setFontSize(9);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(220, 38, 38); // Rot für Aufmerksamkeit
-        const warningText = '⚠️ Bitte QR-Code nicht weitergeben - enthält persönliche Bestelldaten';
-        const warningWidth = doc.getTextWidth(warningText);
-        doc.text(warningText, textX - (warningWidth / 2), qrY + qrSize + 65);
-        
-        // URL mit Zeilenumbrüchen auch im Fallback anzeigen
-        doc.setFontSize(7);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(100, 100, 100); // Grau für URL
-        const urlLabel = 'Direktlink:';
-        const urlLabelWidth = doc.getTextWidth(urlLabel);
-        doc.text(urlLabel, textX - (urlLabelWidth / 2), qrY + qrSize + 80);
-        
-        // URL in mehrere Zeilen aufteilen
-        const maxLineLength = 35; // Maximale Zeichen pro Zeile
-        const urlLines = this.splitUrlIntoLines(orderUrl, maxLineLength);
-        let urlY = qrY + qrSize + 90;
-        
-        urlLines.forEach((line: string) => {
-          const lineWidth = doc.getTextWidth(line);
-          doc.text(line, textX - (lineWidth / 2), urlY);
-          urlY += 5; // Abstand zwischen den Zeilen
-        });
-        
-        console.log('🔍 [QR-CODE] Fallback QR-Code ins PDF eingefügt');
-        return;
-      }
-      
-      console.log('🔍 [QR-CODE] Token erfolgreich generiert für Kunde:', customerId);
-      
-      // URL für die öffentliche Bestellseite generieren (mit Token)
-      const baseUrl = window.location.origin;
-      const orderUrl = `${baseUrl}/customer-order/${token}`;
-      console.log('🔍 [QR-CODE] Generierte URL mit Token:', orderUrl);
-      console.log('🔍 [QR-CODE] Token Länge:', token.length);
-      console.log('🔍 [QR-CODE] Token (erste 20 Zeichen):', token.substring(0, 20) + '...');
-      
-      // QR-Code als Data URL generieren (höhere Auflösung für bessere Qualität)
-      console.log('🔍 [QR-CODE] Generiere QR-Code...');
-      const qrCodeDataUrl = await QRCode.toDataURL(orderUrl, {
-        width: 200, // Höhere Auflösung für bessere Qualität
-        margin: 1,  // Kleinerer Rand für mehr Inhalt
-        color: {
-          dark: '#1a365d',  // Dunkelblau statt schwarz - professioneller
-          light: '#f7fafc'  // Sehr helles Blau statt weiß - subtiler
-        },
-        errorCorrectionLevel: 'H' // Höchste Fehlerkorrektur für bessere Lesbarkeit
+      const token = await this.generateCustomerToken(number);
+      if (!token) return null;
+      return await QRCode.toDataURL(`${window.location.origin}/customer-order/${token}`, {
+        width: 600,
+        margin: 1,
+        errorCorrectionLevel: 'M'
       });
-      console.log('🔍 [QR-CODE] QR-Code erfolgreich generiert, Länge:', qrCodeDataUrl.length);
-      
-      // QR-Code rechts oben im Header platzieren (größer und sichtbarer)
-      console.log('🔍 [QR-CODE] Füge QR-Code ins PDF ein...');
-      
-      // Position: Rechts oben, aber garantiert sichtbar
-      const qrX = 140;  // X-Position (von links) - etwas nach links verschoben
-      const qrY = 15;   // Y-Position (von oben) - etwas nach oben verschoben
-      const qrSize = 80; // Größerer QR-Code für bessere Lesbarkeit
-      
-      // Schönerer Rahmen mit abgerundeten Ecken (simuliert durch mehrere Rechtecke)
-      const framePadding = 8;
-      const frameSize = qrSize + (framePadding * 2);
-      
-      // Hintergrund für den QR-Code (weiß mit subtiler Schattierung)
-      doc.setFillColor(255, 255, 255);
-      doc.rect(qrX - framePadding, qrY - framePadding, frameSize, frameSize, 'F');
-      
-      // Äußerer Rahmen (dunkelblau)
-      doc.setDrawColor(26, 54, 93); // #1a365d
-      doc.setLineWidth(1.5);
-      doc.rect(qrX - framePadding, qrY - framePadding, frameSize, frameSize);
-      
-      // Innerer Rahmen (hellblau)
-      doc.setDrawColor(66, 153, 225); // #4299e1
-      doc.setLineWidth(0.5);
-      doc.rect(qrX - framePadding + 2, qrY - framePadding + 2, frameSize - 4, frameSize - 4);
-      
-      // QR-Code einfügen
-      doc.addImage(qrCodeDataUrl, 'PNG', qrX, qrY, qrSize, qrSize);
-      console.log('🔍 [QR-CODE] QR-Code erfolgreich ins PDF eingefügt bei Position:', qrX, qrY, 'Größe:', qrSize);
-      
-      // Professionelle Beschriftung unter dem QR-Code
-      const textX = qrX + (qrSize / 2); // Zentriert unter dem QR-Code
-      
-      // Haupttitel
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(26, 54, 93); // Dunkelblau
-      const mainTitle = 'ONLINE BESTELLEN';
-      const mainTitleWidth = doc.getTextWidth(mainTitle);
-      doc.text(mainTitle, textX - (mainTitleWidth / 2), qrY + qrSize + 20);
-      
-      // Untertitel
-      doc.setFontSize(11);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(66, 153, 225); // Hellblau
-      const subtitle1 = 'QR-Code scannen';
-      const subtitle1Width = doc.getTextWidth(subtitle1);
-      doc.text(subtitle1, textX - (subtitle1Width / 2), qrY + qrSize + 35);
-      
-      const subtitle2 = 'Direkt bestellen';
-      const subtitle2Width = doc.getTextWidth(subtitle2);
-      doc.text(subtitle2, textX - (subtitle2Width / 2), qrY + qrSize + 48);
-      
-      // Wichtiger Hinweis zum Datenschutz
-      doc.setFontSize(9);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(220, 38, 38); // Rot für Aufmerksamkeit
-      const warningText = '⚠️ Bitte QR-Code nicht weitergeben - enthält persönliche Bestelldaten';
-      const warningWidth = doc.getTextWidth(warningText);
-      doc.text(warningText, textX - (warningWidth / 2), qrY + qrSize + 65);
-      
-      // URL mit Zeilenumbrüchen anzeigen
-      doc.setFontSize(7);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(100, 100, 100); // Grau für URL
-      const urlLabel = 'Direktlink:';
-      const urlLabelWidth = doc.getTextWidth(urlLabel);
-      doc.text(urlLabel, textX - (urlLabelWidth / 2), qrY + qrSize + 80);
-      
-      // URL in mehrere Zeilen aufteilen
-      const maxLineLength = 35; // Maximale Zeichen pro Zeile
-      const urlLines = this.splitUrlIntoLines(orderUrl, maxLineLength);
-      let urlY = qrY + qrSize + 90;
-      
-      urlLines.forEach((line: string) => {
-        const lineWidth = doc.getTextWidth(line);
-        doc.text(line, textX - (lineWidth / 2), urlY);
-        urlY += 5; // Abstand zwischen den Zeilen
-      });
-      
-      // Zusätzliche visuelle Elemente
-      // Kleine dekorative Linien links und rechts vom Titel
-      const lineLength = 15;
-      const lineY = qrY + qrSize + 28;
-      
-      doc.setDrawColor(66, 153, 225); // Hellblau
-      doc.setLineWidth(1);
-      doc.line(textX - (mainTitleWidth / 2) - lineLength - 5, lineY, textX - (mainTitleWidth / 2) - 5, lineY);
-      doc.line(textX + (mainTitleWidth / 2) + 5, lineY, textX + (mainTitleWidth / 2) + lineLength + 5, lineY);
-      
-      console.log('🔍 [QR-CODE] Beschriftung und Dekoration hinzugefügt');
-      
-    } catch (error: any) {
-      console.error('❌ [QR-CODE] Fehler beim Generieren des QR-Codes:', error);
-      console.error('❌ [QR-CODE] Fehler Details:', error?.message, error?.stack);
-      
-      // Fallback: Text statt QR-Code
-      doc.setFontSize(8);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(26, 54, 93); // Dunkelblau
-      doc.text('Online bestellen:', 160, 25);
-      doc.text('QR-Code verfügbar', 160, 30);
-      console.log('🔍 [QR-CODE] Fallback-Text hinzugefügt');
+    } catch (error) {
+      console.error('❌ [QR-CODE] QR-Code für die Preisliste nicht erstellt:', error);
+      return null;
     }
+  }
+
+  /** Zeichnet den QR-Code rechts in den Kopf der Preisliste, oberhalb der Trennlinie. */
+  private drawOrderQrCode(doc: any, qrDataUrl: string): void {
+    const size = 32;
+    const x = 196 - size;
+    const y = 8;
+    doc.addImage(qrDataUrl, 'PNG', x, y, size, size, undefined, 'FAST');
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Online bestellen: QR-Code scannen', x - 3, 34, { align: 'right' });
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Bitte nicht weitergeben, enthält persönliche Bestelldaten', x - 3, 38, { align: 'right' });
   }
 
   addArticleFromPricesModal(customerPrice: any) {
@@ -6640,26 +6488,6 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
 
   goToOrderOverview(): void {
     this.navigateWithUnsavedChanges(['/order-overview'], 'Zur Übersicht wechseln');
-  }
-
-  // Hilfsfunktion um lange URLs in mehrere Zeilen aufzuteilen
-  private splitUrlIntoLines(url: string, maxLineLength: number): string[] {
-    if (url.length <= maxLineLength) {
-      return [url];
-    }
-
-    const lines: string[] = [];
-    let startIndex = 0;
-    
-    // URL nach fester Zeichenanzahl umbrechen
-    while (startIndex < url.length) {
-      const endIndex = Math.min(startIndex + maxLineLength, url.length);
-      const line = url.substring(startIndex, endIndex);
-      lines.push(line);
-      startIndex = endIndex;
-    }
-    
-    return lines;
   }
 
   // ==================== SPLIT MODE METHODS ====================
