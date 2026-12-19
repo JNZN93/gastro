@@ -616,6 +616,15 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
     }
   }
 
+  /**
+   * Gleicher Artikel nach Artikelnummer oder product_id. Fehlende Werte zählen nie als
+   * Treffer, sonst gilt der erste Artikel der Liste für alle Einträge ohne dieses Feld.
+   */
+  private isSameArticle(a: any, b: any): boolean {
+    const same = (x: any, y: any) => x != null && x !== '' && x === y;
+    return same(a?.article_number, b?.article_number) || same(a?.product_id, b?.product_id);
+  }
+
   private applyOfferPricingToGlobalArtikels(offer: OfferWithProducts): void {
     if (!offer || !Array.isArray(this.globalArtikels) || this.globalArtikels.length === 0) return;
 
@@ -674,7 +683,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
     // Normalisiere Preise in orderItems nach Annotierung mit Angebot
     this.orderItems.forEach(item => {
       // Finde den aktualisierten Artikel mit Angebotspreis
-      const updatedArtikel = updated.find(art => art.article_number === item.article_number || art.product_id === item.product_id);
+      const updatedArtikel = updated.find(art => this.isSameArticle(art, item));
       if (updatedArtikel && updatedArtikel.use_offer_price && updatedArtikel.offer_price !== undefined) {
         // Aktualisiere den Artikel im orderItem mit den Angebotsdaten
         item.use_offer_price = updatedArtikel.use_offer_price;
@@ -687,7 +696,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
     // Normalisiere auch orderItems2 im Split-Modus
     if (this.orderItems2 && this.orderItems2.length > 0) {
       this.orderItems2.forEach(item => {
-        const updatedArtikel = updated.find(art => art.article_number === item.article_number || art.product_id === item.product_id);
+        const updatedArtikel = updated.find(art => this.isSameArticle(art, item));
         if (updatedArtikel && updatedArtikel.use_offer_price && updatedArtikel.offer_price !== undefined) {
           item.use_offer_price = updatedArtikel.use_offer_price;
           item.offer_price = updatedArtikel.offer_price;
@@ -751,7 +760,7 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
     // Aktualisiere gefilterte Liste falls Suchmodal offen ist
     if (Array.isArray(this.filteredArticlePrices) && this.filteredArticlePrices.length > 0) {
       this.filteredArticlePrices = this.filteredArticlePrices.map((p: any) => {
-        const ref = this.customerArticlePrices.find((cp: any) => (cp.product_id === p.product_id) || (cp.article_number === p.article_number));
+        const ref = this.customerArticlePrices.find((cp: any) => this.isSameArticle(cp, p));
         return ref || p;
       });
     }
