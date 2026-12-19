@@ -578,7 +578,7 @@ export class CategoryDetailComponent implements OnInit, OnDestroy {
   }
 
   // Optimierte Suchfunktion mit Debouncing
-  @HostListener('window:scroll', ['$event'])
+  @HostListener('window:scroll')
   onScroll(): void {
     // Debouncing für Scroll-Events
     if (this.scrollTimeout) {
