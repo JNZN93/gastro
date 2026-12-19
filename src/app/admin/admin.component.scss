@@ -50,10 +50,10 @@
 }
 
 .upload-toggle-btn {
-  --mdc-filled-button-container-color: #1565c0;
-  --mdc-filled-button-label-text-color: #fff;
-  --mat-filled-button-state-layer-color: #fff;
-  --mat-filled-button-ripple-color: rgba(255, 255, 255, 0.16);
+  --mat-button-filled-container-color: #1565c0;
+  --mat-button-filled-label-text-color: #fff;
+  --mat-button-filled-state-layer-color: #fff;
+  --mat-button-filled-ripple-color: rgba(255, 255, 255, 0.16);
 }
 
 .stats-grid {
@@ -246,17 +246,17 @@
 }
 
 .search-field {
-  --mdc-outlined-text-field-container-shape: 8px;
-  --mdc-outlined-text-field-outline-color: #cfd8dc;
-  --mdc-outlined-text-field-hover-outline-color: #90a4ae;
-  --mdc-outlined-text-field-focus-outline-color: #1565c0;
-  --mdc-outlined-text-field-label-text-color: #78909c;
-  --mdc-outlined-text-field-hover-label-text-color: #546e7a;
-  --mdc-outlined-text-field-focus-label-text-color: #1565c0;
-  --mdc-outlined-text-field-input-text-color: #37474f;
-  --mdc-outlined-text-field-caret-color: #1565c0;
-  --mdc-outlined-text-field-label-text-size: 12px;
-  --mdc-outlined-text-field-input-text-size: 13px;
+  --mat-form-field-outlined-container-shape: 8px;
+  --mat-form-field-outlined-outline-color: #cfd8dc;
+  --mat-form-field-outlined-hover-outline-color: #90a4ae;
+  --mat-form-field-outlined-focus-outline-color: #1565c0;
+  --mat-form-field-outlined-label-text-color: #78909c;
+  --mat-form-field-outlined-hover-label-text-color: #546e7a;
+  --mat-form-field-outlined-focus-label-text-color: #1565c0;
+  --mat-form-field-outlined-input-text-color: #37474f;
+  --mat-form-field-outlined-caret-color: #1565c0;
+  --mat-form-field-outlined-label-text-size: 12px;
+  --mat-form-field-outlined-input-text-size: 13px;
   --mat-form-field-container-height: 40px;
   --mat-form-field-container-vertical-padding: 10px;
   width: 280px;
@@ -463,17 +463,17 @@
 }
 
 .view-btn {
-  --mdc-outlined-button-label-text-color: #1565c0;
-  --mdc-outlined-button-outline-color: #90caf9;
-  --mat-outlined-button-state-layer-color: #1565c0;
-  --mat-outlined-button-ripple-color: rgba(21, 101, 192, 0.12);
+  --mat-button-outlined-label-text-color: #1565c0;
+  --mat-button-outlined-outline-color: #90caf9;
+  --mat-button-outlined-state-layer-color: #1565c0;
+  --mat-button-outlined-ripple-color: rgba(21, 101, 192, 0.12);
 }
 
 .load-order-btn {
-  --mdc-filled-button-container-color: #2e7d32;
-  --mdc-filled-button-label-text-color: #fff;
-  --mat-filled-button-state-layer-color: #fff;
-  --mat-filled-button-ripple-color: rgba(255, 255, 255, 0.16);
+  --mat-button-filled-container-color: #2e7d32;
+  --mat-button-filled-label-text-color: #fff;
+  --mat-button-filled-state-layer-color: #fff;
+  --mat-button-filled-ripple-color: rgba(255, 255, 255, 0.16);
 }
 
 .side-modal-overlay {
@@ -670,21 +670,21 @@
   width: 100%;
 
   &.primary {
-    --mdc-filled-button-container-color: #1565c0;
-    --mdc-filled-button-label-text-color: #fff;
-    --mat-filled-button-state-layer-color: #fff;
+    --mat-button-filled-container-color: #1565c0;
+    --mat-button-filled-label-text-color: #fff;
+    --mat-button-filled-state-layer-color: #fff;
   }
 
   &.success {
-    --mdc-filled-button-container-color: #2e7d32;
-    --mdc-filled-button-label-text-color: #fff;
-    --mat-filled-button-state-layer-color: #fff;
+    --mat-button-filled-container-color: #2e7d32;
+    --mat-button-filled-label-text-color: #fff;
+    --mat-button-filled-state-layer-color: #fff;
   }
 
   &.warning {
-    --mdc-filled-button-container-color: #ef6c00;
-    --mdc-filled-button-label-text-color: #fff;
-    --mat-filled-button-state-layer-color: #fff;
+    --mat-button-filled-container-color: #ef6c00;
+    --mat-button-filled-label-text-color: #fff;
+    --mat-button-filled-state-layer-color: #fff;
   }
 }
 
@@ -750,15 +750,15 @@
 }
 
 .btn-primary {
-  --mdc-filled-button-container-color: #2e7d32;
-  --mdc-filled-button-label-text-color: #fff;
-  --mat-filled-button-state-layer-color: #fff;
+  --mat-button-filled-container-color: #2e7d32;
+  --mat-button-filled-label-text-color: #fff;
+  --mat-button-filled-state-layer-color: #fff;
 }
 
 .btn-secondary {
-  --mdc-outlined-button-label-text-color: #455a64;
-  --mdc-outlined-button-outline-color: #90a4ae;
-  --mat-outlined-button-state-layer-color: #455a64;
+  --mat-button-outlined-label-text-color: #455a64;
+  --mat-button-outlined-outline-color: #90a4ae;
+  --mat-button-outlined-state-layer-color: #455a64;
 }
 
 .gastlink-hidden {
