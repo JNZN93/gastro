@@ -890,7 +890,9 @@ export class OffersComponent implements OnInit {
         const formData = new FormData();
         formData.append('image', selectedFile);
 
-        this.http.post(`${environment.apiUrl}/api/product-images/${productId}/images`, formData)
+        this.http.post(`${environment.apiUrl}/api/product-images/${productId}/images`, formData, {
+          headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+        })
           .subscribe({
             next: () => {
               // Refresh offers to show updated image

@@ -716,7 +716,9 @@ export class ProductManagementComponent implements OnInit, OnDestroy, AfterViewI
       const formData = new FormData();
       formData.append('image', this.selectedImage);
 
-      this.http.post(`${environment.apiUrl}/api/product-images/${this.selectedProduct.id}/images`, formData)
+      this.http.post(`${environment.apiUrl}/api/product-images/${this.selectedProduct.id}/images`, formData, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+      })
         .subscribe({
           next: (response) => {
             console.log('Image uploaded successfully:', response);
@@ -740,7 +742,9 @@ export class ProductManagementComponent implements OnInit, OnDestroy, AfterViewI
       // Finde das Produkt in der aktuellen Liste
       const productToRemove = this.products.find(p => p.id === productId);
       
-      this.http.delete(`${environment.apiUrl}/api/product-images/${productId}/images/remove-main`)
+      this.http.delete(`${environment.apiUrl}/api/product-images/${productId}/images/remove-main`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+      })
         .subscribe({
           next: () => {
             console.log('Main image removed successfully');
