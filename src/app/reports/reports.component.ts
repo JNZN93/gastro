@@ -221,7 +221,10 @@ export class ReportsComponent implements OnInit {
 
   loadCustomers() {
     // Lade alle Kunden für die Zusammenfassung
-    this.http.get<any[]>(`${environment.apiUrl}/api/customers`)
+    const headers = new HttpHeaders({
+      Authorization: `Bearer ${localStorage.getItem('token')}`
+    });
+    this.http.get<any[]>(`${environment.apiUrl}/api/customers`, { headers })
       .subscribe({
         next: (response) => {
           this.customers = response || [];

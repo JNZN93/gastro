@@ -33,7 +33,10 @@ export class AuthService {
   }
 
   generateLink(customerName : string, role : string): Observable<any> {
-    return this.http.post(this.apiUrlGenerate, { customerName, role })
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${localStorage.getItem('token')}`
+    });
+    return this.http.post(this.apiUrlGenerate, { customerName, role }, { headers })
 
   }
 
