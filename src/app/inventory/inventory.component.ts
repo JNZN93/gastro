@@ -55,6 +55,8 @@ const ARTICLES_PER_PAGE = 60;
 })
 export class InventoryComponent implements OnInit, OnDestroy {
   @ViewChild(ZXingScannerComponent) scanner!: ZXingScannerComponent;
+  @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
+  private focusBeforeQuantityModal: HTMLElement | null = null;
   
   articles: Article[] = [];
   filteredArticles: Article[] = [];
@@ -871,6 +873,7 @@ export class InventoryComponent implements OnInit, OnDestroy {
 
   // Modal methods
   openQuantityModal(article: Article): void {
+    this.focusBeforeQuantityModal = document.activeElement as HTMLElement | null;
     this.selectedArticle = article;
     this.quantityInput = null as any; // Leeres Inputfeld
     this.showQuantityModal = true;
@@ -888,6 +891,8 @@ export class InventoryComponent implements OnInit, OnDestroy {
     this.showQuantityModal = false;
     this.selectedArticle = null;
     this.quantityInput = null as any; // Leeres Inputfeld
+    this.focusBeforeQuantityModal?.focus({ preventScroll: true });
+    this.focusBeforeQuantityModal = null;
   }
 
   /** Öffnet den Mengen-Dialog aus der Zählliste heraus */
@@ -955,6 +960,17 @@ export class InventoryComponent implements OnInit, OnDestroy {
     this.refreshCounts();
 
     this.closeQuantityModal();
+    this.startNextSearch();
+  }
+
+  /** Nach einer übernommenen Menge: Suche leeren und Fokus ins Suchfeld für den nächsten Artikel */
+  private startNextSearch(): void {
+    if (this.searchTerm) {
+      this.clearSearch();
+    }
+    // Direkt statt per setTimeout, sonst öffnet iOS die Tastatur nicht.
+    // Im mobilen Reiter "Zählung" ist das Feld ausgeblendet, dort bleibt der Fokus in der Liste.
+    this.searchInput?.nativeElement.focus({ preventScroll: true });
   }
 
   // Scanner methods

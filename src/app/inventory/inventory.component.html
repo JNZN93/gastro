@@ -22,6 +22,7 @@
       <div class="search">
         <i class="bi bi-search" aria-hidden="true"></i>
         <input
+          #searchInput
           type="search"
           [(ngModel)]="searchTerm"
           (ngModelChange)="onSearchChange()"
@@ -150,14 +151,14 @@
     <section class="panel panel-saved" aria-label="Gespeicherte Mengen">
       <div class="export">
         <div class="segmented" role="radiogroup" aria-label="Umfang der Exportdatei">
-          <label><input type="radio" name="exportScope" [value]="true" [(ngModel)]="isFullInventory"><span>Alle Artikel</span></label>
-          <label><input type="radio" name="exportScope" [value]="false" [(ngModel)]="isFullInventory"><span>Nur gezählte</span></label>
+          <label><input type="radio" name="exportScope" [value]="true" [(ngModel)]="isFullInventory"><span>Gesamtinventur</span></label>
+          <label><input type="radio" name="exportScope" [value]="false" [(ngModel)]="isFullInventory"><span>Teilinventur</span></label>
         </div>
         <button type="button" class="btn" (click)="exportInventory()" [disabled]="isLoading">
           <i class="bi bi-download" aria-hidden="true"></i> CSV exportieren
         </button>
         <p class="hint">
-          {{ isFullInventory ? 'Gesamtinventur: Offene Artikel stehen mit Menge 0 in der Datei.' : 'Teilinventur: Die Datei enthält nur gespeicherte Mengen.' }}
+          {{ isFullInventory ? 'Alle Artikel, offene stehen mit Menge 0 in der Datei.' : 'Nur Artikel mit gespeicherter Menge.' }}
         </p>
       </div>
 
@@ -231,7 +232,7 @@
 
   <!-- Menge eingeben -->
   <div class="overlay" *ngIf="showQuantityModal && selectedArticle" (click)="closeQuantityModal()">
-    <form class="dialog" role="dialog" aria-modal="true" aria-labelledby="quantityTitle" cdkTrapFocus cdkTrapFocusAutoCapture (click)="$event.stopPropagation()" (ngSubmit)="addToInventoryFromModal()">
+    <form class="dialog" role="dialog" aria-modal="true" aria-labelledby="quantityTitle" cdkTrapFocus (click)="$event.stopPropagation()" (ngSubmit)="addToInventoryFromModal()">
       <h2 id="quantityTitle">{{ selectedArticle.article_text || selectedArticle.article_number }}</h2>
       <p class="row-meta">
         <span>{{ selectedArticle.article_number }}</span>
@@ -251,8 +252,7 @@
           placeholder="0"
           autocomplete="off"
           enterkeyhint="done"
-          aria-describedby="quantityHint"
-          cdkFocusInitial>
+          aria-describedby="quantityHint">
         <button type="button" (click)="stepQuantity(1)" aria-label="Eins mehr"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
       </div>
       <p class="hint problem" id="quantityHint" role="alert" *ngIf="quantityProblem; else quantityInfo">{{ quantityProblem }}</p>
