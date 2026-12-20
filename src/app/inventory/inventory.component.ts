@@ -1,6 +1,7 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { A11yModule } from '@angular/cdk/a11y';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 import { trigger, transition, style, animate } from '@angular/animations';
@@ -30,9 +31,14 @@ interface InventoryHistoryEntry {
   timestamp: string; // ISO string
 }
 
+/** Reiter der Seite. 'articles' gibt es nur mobil, am Desktop ist die Artikelliste immer sichtbar. */
+type InventoryView = 'articles' | 'session' | 'saved' | 'history';
+
+const ARTICLES_PER_PAGE = 60;
+
 @Component({
   selector: 'app-inventory',
-  imports: [CommonModule, FormsModule, ZXingScannerModule],
+  imports: [CommonModule, FormsModule, A11yModule, ZXingScannerModule],
   templateUrl: './inventory.component.html',
   styleUrls: ['./inventory.component.scss', './inventory-modal.scss'],
   animations: [
@@ -47,8 +53,10 @@ interface InventoryHistoryEntry {
     ])
   ]
 })
-export class InventoryComponent implements OnInit {
+export class InventoryComponent implements OnInit, OnDestroy {
   @ViewChild(ZXingScannerComponent) scanner!: ZXingScannerComponent;
+  @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
+  private focusBeforeQuantityModal: HTMLElement | null = null;
   
   articles: Article[] = [];
   filteredArticles: Article[] = [];
@@ -61,6 +69,25 @@ export class InventoryComponent implements OnInit {
   isLoadingSavedData: boolean = false; // Loading für gespeicherte Daten
   showSuccessMessage: boolean = false;
   successMessage: string = '';
+  errorMessage: string = '';
+  articlesFailed: boolean = false;
+
+  // Ansicht und Filter
+  activeView: InventoryView = 'articles';
+  private articlesScrollTop = 0;
+  categories: string[] = [];
+  selectedCategory: string = '';
+  onlyUncounted: boolean = false;
+
+  // Es wird immer nur ein Ausschnitt gerendert, beim Scrollen kommt der nächste dazu
+  visibleCount: number = ARTICLES_PER_PAGE;
+  private moreObserver?: IntersectionObserver;
+
+  // Mengen je Artikelnummer und Anteile des Fortschrittsbalkens, aktualisiert über refreshCounts().
+  // Im Balken zählt ein Artikel nur einmal: neu gezählt geht vor gespeichert.
+  private sessionQuantities = new Map<string, number>();
+  private savedQuantities = new Map<string, number>();
+  progress = { saved: 0, unsaved: 0, open: 0, total: 0 };
 
   // Modal properties
   showQuantityModal: boolean = false;
@@ -93,17 +120,42 @@ export class InventoryComponent implements OnInit {
   // Export type toggle: true = Gesamtinventur (alle Artikel), false = Teilinventur (nur gezählte)
   isFullInventory: boolean = true;
 
-  // Collapse/expand state for saved inventory section
-  isSavedInventoryExpanded: boolean = true;
-  isHistoryExpanded: boolean = false; // Historie ein-/ausklappen
-
   videoConstraints: MediaTrackConstraints = {
     width: { ideal: 1280 },
     height: { ideal: 720 },
     facingMode: { ideal: "environment" }
   };
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient, private zone: NgZone) {}
+
+  @ViewChild('moreTrigger')
+  set moreTrigger(element: ElementRef<HTMLElement> | undefined) {
+    this.moreObserver?.disconnect();
+    this.moreObserver = undefined;
+    if (!element || typeof IntersectionObserver === 'undefined') {
+      return;
+    }
+    this.moreObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          this.zone.run(() => this.showMoreArticles());
+        }
+      },
+      { rootMargin: '600px 0px' }
+    );
+    this.moreObserver.observe(element.nativeElement);
+  }
+
+  @HostListener('document:keydown.escape')
+  closeOpenDialog(): void {
+    if (this.isScanning) { this.stopScanner(); }
+    else if (this.showQuantityModal) { this.closeQuantityModal(); }
+    else if (this.showConfirmRemoveModal) { this.cancelRemoveEntry(); }
+    else if (this.showConfirmDeleteModal) { this.cancelDeleteSavedEntry(); }
+    else if (this.showConfirmClearAllSavedModal) { this.cancelClearAllSavedEntries(); }
+    else if (this.showConfirmClearModal) { this.cancelClearAllEntries(); }
+    else if (this.showConfirmSaveModal) { this.cancelSaveInventory(); }
+  }
 
   private getAuthHeaders(): HttpHeaders {
     const token = localStorage.getItem('token');
@@ -182,22 +234,119 @@ export class InventoryComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // Schaltet in styles.scss die Regeln ab, die sticky/fixed auf dieser Seite brechen
+    document.body.classList.add('inventory-page');
     this.loadArticles();
     this.loadInventoryFromStorage();
     this.loadHistoryFromStorage();
     this.loadSavedInventoryData();
+    this.refreshCounts();
+  }
+
+  ngOnDestroy(): void {
+    document.body.classList.remove('inventory-page');
+    this.moreObserver?.disconnect();
+  }
+
+  get visibleArticles(): Article[] {
+    return this.filteredArticles.slice(0, this.visibleCount);
+  }
+
+  /** Unter 3 Zeichen wird nicht gesucht (siehe onSearchChange) */
+  get isSearchTooShort(): boolean {
+    const length = this.searchTerm.trim().length;
+    return length > 0 && length < 3;
+  }
+
+  get hasFilter(): boolean {
+    return !!this.searchTerm.trim() || !!this.selectedCategory || this.onlyUncounted;
+  }
+
+  showMoreArticles(): void {
+    this.visibleCount += ARTICLES_PER_PAGE;
+  }
+
+  resetFilters(): void {
+    this.searchTerm = '';
+    this.selectedCategory = '';
+    this.onlyUncounted = false;
+    this.onSearchChange();
+  }
+
+  setView(view: InventoryView): void {
+    if (view === this.activeView) {
+      return;
+    }
+    // Nur mobil ersetzt der Reiter die Liste. Beim Zurückwechseln steht sie wieder an derselben Stelle.
+    const replacesList = window.matchMedia('(max-width: 959.98px)').matches;
+    if (replacesList && this.activeView === 'articles') {
+      this.articlesScrollTop = window.scrollY;
+    }
+    this.activeView = view;
+    if (replacesList) {
+      setTimeout(() => window.scrollTo({ top: view === 'articles' ? this.articlesScrollTop : 0 }));
+    }
+  }
+
+  /** "BROT & BACKWAREN" -> "Brot & Backwaren" */
+  categoryLabel(category: string | undefined): string {
+    return (category || '').toLowerCase().replace(/(^|[\s&/-])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase());
+  }
+
+  formatCount(value: number): string {
+    return value.toLocaleString('de-DE');
+  }
+
+  /** Nach jeder Änderung an Zählung, gespeicherten Mengen oder Artikeln aufrufen */
+  private refreshCounts(): void {
+    this.sessionQuantities = new Map(this.inventoryEntries.map(e => [e.article_number, e.quantity]));
+    this.savedQuantities = new Map(this.savedInventoryEntries.map(e => [e.article_number, e.quantity]));
+
+    let saved = 0;
+    let unsaved = 0;
+    for (const article of this.articles) {
+      if (this.sessionQuantities.has(article.article_number)) {
+        unsaved++;
+      } else if (this.savedQuantities.has(article.article_number)) {
+        saved++;
+      }
+    }
+    const total = this.articles.length;
+    this.progress = { saved, unsaved, open: total - saved - unsaved, total };
+
+    if (this.onlyUncounted) {
+      this.filterArticles();
+    }
+  }
+
+  private matchesFilters(article: Article): boolean {
+    if (this.selectedCategory && article.category !== this.selectedCategory) {
+      return false;
+    }
+    return !this.onlyUncounted
+      || !(this.sessionQuantities.has(article.article_number) || this.savedQuantities.has(article.article_number));
+  }
+
+  /** Artikelnamen enthalten geschützte Leerzeichen, damit bricht der Text mitten im Wort um */
+  private withBreakableNames<T extends { article_text?: string }>(items: T[]): T[] {
+    return items.map(item => ({ ...item, article_text: (item.article_text ?? '').replace(/\u00a0/g, ' ') }));
   }
 
   loadArticles(): void {
     this.isLoading = true;
+    this.articlesFailed = false;
     this.http.get<any[]>(`${environment.apiUrl}/api/inventory/products`, { headers: this.getAuthHeaders() }).subscribe({
       next: (products) => {
-        this.articles = products;
-        this.filteredArticles = [...this.articles];
+        this.articles = this.withBreakableNames(products);
+        this.categories = [...new Set(this.articles.map(a => a.category).filter(Boolean))]
+          .sort((a, b) => a.localeCompare(b, 'de'));
+        this.refreshCounts();
+        this.filterArticles();
         this.isLoading = false;
       },
       error: (error) => {
         console.error('Fehler beim Laden der Artikel:', error);
+        this.articlesFailed = true;
         this.isLoading = false;
       }
     });
@@ -207,7 +356,8 @@ export class InventoryComponent implements OnInit {
     this.isLoadingSavedData = true;
     this.http.get<any[]>(`${environment.apiUrl}/api/inventory`, { headers: this.getAuthHeaders() }).subscribe({
       next: (savedEntries) => {
-        this.savedInventoryEntries = savedEntries;
+        this.savedInventoryEntries = this.withBreakableNames(savedEntries);
+        this.refreshCounts();
         this.isLoadingSavedData = false;
         console.log('Gespeicherte Inventur-Daten geladen:', savedEntries.length, 'Einträge');
       },
@@ -219,8 +369,15 @@ export class InventoryComponent implements OnInit {
   }
 
   onSearchChange(): void {
+    this.visibleCount = ARTICLES_PER_PAGE;
+    this.filterArticles();
+  }
+
+  private filterArticles(): void {
+    const candidates = this.articles.filter(article => this.matchesFilters(article));
+
     if (!this.searchTerm.trim()) {
-      this.filteredArticles = [...this.articles];
+      this.filteredArticles = candidates;
     } else {
       const trimmedTerm = this.searchTerm.trim();
       
@@ -235,7 +392,7 @@ export class InventoryComponent implements OnInit {
       const terms = trimmedTerm.toLowerCase().split(/\s+/);
       
       // Filtere Artikel: Alle Begriffe müssen gefunden werden (AND-Logik)
-      const filtered = this.articles.filter((article) => {
+      const filtered = candidates.filter((article) => {
         return terms.every((term) => {
           // Suche nach Artikelnummer
           if (article.article_number.toLowerCase().includes(term)) {
@@ -396,6 +553,7 @@ export class InventoryComponent implements OnInit {
     
     // Speichere in localStorage
     this.saveInventoryToStorage();
+    this.refreshCounts();
     
     // Leere Eingabe
     this.inputText = '';
@@ -418,6 +576,7 @@ export class InventoryComponent implements OnInit {
     this.inventoryEntries = this.inventoryEntries.filter(entry => entry.article_number !== articleNumber);
     // Speichere in localStorage
     this.saveInventoryToStorage();
+    this.refreshCounts();
     this.showConfirmRemoveModal = false;
     this.selectedEntryToRemove = null;
   }
@@ -438,6 +597,7 @@ export class InventoryComponent implements OnInit {
     this.inventoryEntries = [];
     // Speichere in localStorage (leert den Storage)
     this.saveInventoryToStorage();
+    this.refreshCounts();
     this.showConfirmClearModal = false;
   }
 
@@ -459,6 +619,7 @@ export class InventoryComponent implements OnInit {
     }
 
     this.isLoading = true;
+    this.errorMessage = '';
     this.showConfirmSaveModal = false;
     
     const inventoryData = {
@@ -480,6 +641,7 @@ export class InventoryComponent implements OnInit {
         
         // localStorage nach erfolgreichem Speichern leeren
         this.clearInventoryStorage();
+        this.refreshCounts();
         
         // Gespeicherte Daten neu laden
         this.loadSavedInventoryData();
@@ -492,7 +654,8 @@ export class InventoryComponent implements OnInit {
       error: (error) => {
         console.error('Fehler beim Speichern des Lagerbestands:', error);
         this.isLoading = false;
-        // Hier könnte eine Fehlermeldung angezeigt werden
+        this.errorMessage = 'Die Inventur wurde nicht gespeichert. Ihre Zählung ist noch auf diesem Gerät. '
+          + (error.error?.error || 'Prüfen Sie die Verbindung und speichern Sie erneut.');
       }
     });
   }
@@ -576,18 +739,12 @@ export class InventoryComponent implements OnInit {
     return this.inventoryEntries.reduce((sum, entry) => sum + entry.quantity, 0);
   }
 
-  isArticleInInventory(articleNumber: string): boolean {
-    return this.inventoryEntries.some(entry => entry.article_number === articleNumber);
-  }
-
   getInventoryQuantity(articleNumber: string): number {
-    const entry = this.inventoryEntries.find(entry => entry.article_number === articleNumber);
-    return entry ? entry.quantity : 0;
+    return this.sessionQuantities.get(articleNumber) ?? 0;
   }
 
   getSavedInventoryQuantity(articleNumber: string): number {
-    const entry = this.savedInventoryEntries.find(entry => entry.article_number === articleNumber);
-    return entry ? entry.quantity : 0;
+    return this.savedQuantities.get(articleNumber) ?? 0;
   }
 
   deleteSavedInventoryEntry(articleNumber: string): void {
@@ -613,6 +770,7 @@ export class InventoryComponent implements OnInit {
         
         // Entferne den Eintrag aus der lokalen Liste
         this.savedInventoryEntries = this.savedInventoryEntries.filter(entry => entry.article_number !== articleNumber);
+        this.refreshCounts();
         
         this.isLoadingSavedData = false;
         
@@ -669,6 +827,7 @@ export class InventoryComponent implements OnInit {
         
         // Leere die lokale Liste
         this.savedInventoryEntries = [];
+        this.refreshCounts();
         
         this.isLoadingSavedData = false;
         
@@ -714,6 +873,7 @@ export class InventoryComponent implements OnInit {
 
   // Modal methods
   openQuantityModal(article: Article): void {
+    this.focusBeforeQuantityModal = document.activeElement as HTMLElement | null;
     this.selectedArticle = article;
     this.quantityInput = null as any; // Leeres Inputfeld
     this.showQuantityModal = true;
@@ -731,44 +891,86 @@ export class InventoryComponent implements OnInit {
     this.showQuantityModal = false;
     this.selectedArticle = null;
     this.quantityInput = null as any; // Leeres Inputfeld
+    this.focusBeforeQuantityModal?.focus({ preventScroll: true });
+    this.focusBeforeQuantityModal = null;
+  }
+
+  /** Öffnet den Mengen-Dialog aus der Zählliste heraus */
+  editEntry(entry: InventoryEntry): void {
+    this.openQuantityModal(
+      this.articles.find(article => article.article_number === entry.article_number)
+        ?? { article_number: entry.article_number, article_text: entry.article_text || '', category: '' }
+    );
+  }
+
+  stepQuantity(delta: number): void {
+    this.quantityInput = (this.quantityInput || 0) + delta;
+  }
+
+  /** Menge in dieser Zählung, nachdem die Eingabe übernommen wurde */
+  get resultingQuantity(): number {
+    return this.getInventoryQuantity(this.selectedArticle?.article_number ?? '') + (this.quantityInput || 0);
+  }
+
+  /** Grund, warum die Eingabe nicht übernommen werden kann */
+  get quantityProblem(): string {
+    if (this.quantityInput && !Number.isInteger(this.quantityInput)) {
+      return 'Bitte eine ganze Zahl eingeben.';
+    }
+    if (this.resultingQuantity < 0) {
+      const counted = this.getInventoryQuantity(this.selectedArticle?.article_number ?? '');
+      return counted > 0
+        ? `Sie können höchstens ${counted} abziehen.`
+        : 'In dieser Zählung ist noch nichts erfasst, das abgezogen werden kann.';
+    }
+    return '';
+  }
+
+  get quantityActionLabel(): string {
+    if (!this.quantityInput || this.quantityProblem) {
+      return this.quantityInput < 0 ? 'Abziehen' : 'Hinzufügen';
+    }
+    if (this.resultingQuantity === 0) {
+      return 'Aus Zählung entfernen';
+    }
+    return this.quantityInput > 0 ? `${this.quantityInput} hinzufügen` : `${-this.quantityInput} abziehen`;
   }
 
   addToInventoryFromModal(): void {
-    if (this.selectedArticle && this.quantityInput !== null && this.quantityInput !== 0) {
-      const existingEntry = this.inventoryEntries.find(entry => entry.article_number === this.selectedArticle!.article_number);
-      
-      // Historie speichern
-      this.addToHistory(
-        this.selectedArticle.article_number,
-        this.selectedArticle.article_text,
-        this.quantityInput
-      );
-      
-      if (existingEntry) {
-        existingEntry.quantity += this.quantityInput;
-        // Wenn Menge 0 oder weniger, entferne den Eintrag
-        if (existingEntry.quantity <= 0) {
-          this.removeEntry(this.selectedArticle.article_number);
-        }
-      } else {
-        // Nur hinzufügen, wenn Menge positiv ist
-        if (this.quantityInput > 0) {
-          this.inventoryEntries.push({
-            article_number: this.selectedArticle.article_number,
-            quantity: this.quantityInput,
-            article_text: this.selectedArticle.article_text
-          });
-        }
-      }
-      
-      // Sortiere nach Artikelnummer
-      this.inventoryEntries.sort((a, b) => a.article_number.localeCompare(b.article_number));
-      
-      // Speichere in localStorage
-      this.saveInventoryToStorage();
-      
-      this.closeQuantityModal();
+    if (!this.selectedArticle || !this.quantityInput || this.quantityProblem) {
+      return;
     }
+
+    const { article_number, article_text } = this.selectedArticle;
+    const quantity = this.resultingQuantity;
+
+    // Historie speichern
+    this.addToHistory(article_number, article_text, this.quantityInput);
+
+    this.inventoryEntries = this.inventoryEntries.filter(entry => entry.article_number !== article_number);
+    if (quantity > 0) {
+      this.inventoryEntries.push({ article_number, quantity, article_text });
+    }
+
+    // Sortiere nach Artikelnummer
+    this.inventoryEntries.sort((a, b) => a.article_number.localeCompare(b.article_number));
+
+    // Speichere in localStorage
+    this.saveInventoryToStorage();
+    this.refreshCounts();
+
+    this.closeQuantityModal();
+    this.startNextSearch();
+  }
+
+  /** Nach einer übernommenen Menge: Suche leeren und Fokus ins Suchfeld für den nächsten Artikel */
+  private startNextSearch(): void {
+    if (this.searchTerm) {
+      this.clearSearch();
+    }
+    // Direkt statt per setTimeout, sonst öffnet iOS die Tastatur nicht.
+    // Im mobilen Reiter "Zählung" ist das Feld ausgeblendet, dort bleibt der Fokus in der Liste.
+    this.searchInput?.nativeElement.focus({ preventScroll: true });
   }
 
   // Scanner methods
@@ -906,14 +1108,6 @@ export class InventoryComponent implements OnInit {
       // Fallback für Browser ohne Audio-Support
       console.log('Beep sound played');
     });
-  }
-
-  toggleSavedInventory(): void {
-    this.isSavedInventoryExpanded = !this.isSavedInventoryExpanded;
-  }
-
-  toggleHistory(): void {
-    this.isHistoryExpanded = !this.isHistoryExpanded;
   }
 
   formatTimestamp(timestamp: string): string {

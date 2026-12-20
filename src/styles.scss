@@ -13,7 +13,8 @@ body, html{
     overflow-x: hidden; // Verhindert horizontale Scrollbars
 }
 
-html:has(body.picking-mode) {
+html:has(body.picking-mode),
+html:has(body.inventory-page) {
   overflow-x: clip;
 }
 
@@ -40,6 +41,11 @@ body {
       // clip avoids creating a scroll container that breaks sticky/fixed
       overflow-x: clip;
       overflow-y: auto;
+    }
+
+    // clip statt hidden, sonst funktioniert position: sticky nicht
+    &.inventory-page {
+      overflow-x: clip;
     }
 
     &.picking-board-mode {
@@ -75,6 +81,18 @@ body {
     body.picking-mode *:not(.cdk-overlay-pane):not(.cdk-overlay-connected-position-bounding-box) {
         -webkit-transform: none !important;
         transform: none !important;
+    }
+
+    // Inventur: Suchleiste (sticky), Speichern-Leiste und Dialoge (fixed) brauchen
+    // den Viewport als Bezug, kein Vorfahre darf ein transform haben
+    html:has(body.inventory-page),
+    body.inventory-page,
+    body.inventory-page app-root,
+    body.inventory-page .app-content,
+    body.inventory-page app-inventory,
+    body.inventory-page app-inventory * {
+        -webkit-transform: none;
+        transform: none;
     }
 
     // Material dropdowns (mat-select) position via transform on the overlay pane
