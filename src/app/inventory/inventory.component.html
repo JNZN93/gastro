@@ -1,588 +1,358 @@
-<div class="inventory-container">
-  <!-- Header -->
-  <div class="inventory-header">
-    <h1 class="page-title">
-      <svg class="title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
-      </svg>
-      Lagerbestand / Inventur
-    </h1>
-    <div class="header-stats">
-      <div class="stat-item">
-        <span class="stat-label">Artikel gefunden:</span>
-        <span class="stat-value">{{ filteredArticles.length }}</span>
+<div class="inventory" [class.has-savebar]="inventoryEntries.length > 0" [attr.data-view]="activeView">
+
+  <header class="head">
+    <h1>Inventur</h1>
+    <div class="progress" *ngIf="progress.total > 0">
+      <div class="progress-bar" aria-hidden="true">
+        <span class="part saved" *ngIf="progress.saved" [style.flex-grow]="progress.saved"></span>
+        <span class="part unsaved" *ngIf="progress.unsaved" [style.flex-grow]="progress.unsaved"></span>
+        <span class="part open" *ngIf="progress.open" [style.flex-grow]="progress.open"></span>
       </div>
-      <div class="stat-item">
-        <span class="stat-label">Inventur-Einträge:</span>
-        <span class="stat-value">{{ inventoryEntries.length }}</span>
-      </div>
+      <ul class="legend">
+        <li class="saved"><strong>{{ formatCount(savedInventoryEntries.length) }}</strong> gespeichert</li>
+        <li class="unsaved"><strong>{{ formatCount(inventoryEntries.length) }}</strong> neu gezählt</li>
+        <li class="open"><strong>{{ formatCount(progress.open) }}</strong> offen</li>
+      </ul>
     </div>
-  </div>
+  </header>
 
-  <!-- Success Message -->
-  <div class="success-message" *ngIf="showSuccessMessage" [@fadeInOut]>
-    <svg class="success-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-    </svg>
-    {{ successMessage }}
-  </div>
-
-  <div class="inventory-content">
-    <!-- Left Column: Input and Article List -->
-    <div class="left-column">
-
-      <!-- Article Search -->
-      <div class="search-section">
-        <h2 class="section-title">Artikel durchsuchen</h2>
-        <div class="search-container">
-          <input
-            type="text"
-            class="search-input"
-            [(ngModel)]="searchTerm"
-            (input)="onSearchChange()"
-            placeholder="Artikelnummer oder Name suchen..."
-          >
-          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <circle cx="11" cy="11" r="8"/>
-            <path d="m21 21-4.35-4.35"/>
-          </svg>
-          <button 
-            class="clear-search-btn" 
-            (click)="clearSearch()"
-            *ngIf="searchTerm.trim()"
-            title="Suche löschen">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-            </svg>
-          </button>
-          <button class="scanner-btn" (click)="openBarcodeScanner()" title="Barcode scannen">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/>
-            </svg>
-          </button>
-        </div>
+  <!-- Artikelliste -->
+  <section class="articles" aria-label="Artikel">
+    <div class="toolbar">
+      <div class="search">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input
+          type="search"
+          [(ngModel)]="searchTerm"
+          (ngModelChange)="onSearchChange()"
+          aria-label="Artikel suchen"
+          placeholder="Name, Nummer oder EAN"
+          autocomplete="off"
+          enterkeyhint="search">
+        <button type="button" class="search-clear" *ngIf="searchTerm" (click)="clearSearch()" aria-label="Suche leeren">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
       </div>
+      <button type="button" class="scan" (click)="openBarcodeScanner()" aria-label="Barcode scannen">
+        <i class="bi bi-upc-scan" aria-hidden="true"></i>
+        <span>Scannen</span>
+      </button>
+    </div>
 
-      <!-- Article List -->
-      <div class="article-list-section">
-        <h2 class="section-title">Verfügbare Artikel</h2>
-        <div class="article-list" *ngIf="!isLoading">
-          <div 
-            class="article-item" 
-            *ngFor="let article of filteredArticles; trackBy: trackByArticleNumber"
-            [class.selected]="isArticleInInventory(article.article_number)"
-            (click)="openQuantityModal(article)">
-            <div class="article-info">
-              <span class="article-number">{{ article.article_number }}</span>
-              <span class="article-name">{{ article.article_text }}</span>
-              <span class="article-category">{{ article.category }}</span>
-            </div>
-            <div class="article-actions">
-              <span 
-                class="inventory-badge" 
-                *ngIf="getInventoryQuantity(article.article_number) > 0">
-                {{ getInventoryQuantity(article.article_number) }}
+    <div class="filters">
+      <div class="select">
+        <select [(ngModel)]="selectedCategory" (ngModelChange)="onSearchChange()" aria-label="Warengruppe">
+          <option value="">Alle Warengruppen</option>
+          <option *ngFor="let category of categories" [value]="category">{{ categoryLabel(category) }}</option>
+        </select>
+        <i class="bi bi-chevron-down" aria-hidden="true"></i>
+      </div>
+      <label class="check">
+        <input type="checkbox" [(ngModel)]="onlyUncounted" (ngModelChange)="onSearchChange()">
+        Nur offene
+      </label>
+      <span class="result-count" role="status" *ngIf="hasFilter && !isSearchTooShort && articles.length">
+        {{ formatCount(filteredArticles.length) }} Artikel
+      </span>
+    </div>
+
+    <ul class="rows" *ngIf="filteredArticles.length > 0">
+      <li *ngFor="let article of visibleArticles; trackBy: trackByArticleNumber">
+        <button type="button" class="row" (click)="openQuantityModal(article)">
+          <span class="row-text">
+            <span class="row-name">{{ article.article_text }}</span>
+            <span class="row-meta">
+              <span>{{ article.article_number }}</span>
+              <span *ngIf="article.category">{{ categoryLabel(article.category) }}</span>
+              <span class="row-saved" *ngIf="getInventoryQuantity(article.article_number) && getSavedInventoryQuantity(article.article_number)">
+                {{ getSavedInventoryQuantity(article.article_number) }} gespeichert
               </span>
-              <span 
-                class="saved-badge" 
-                *ngIf="getSavedInventoryQuantity(article.article_number) > 0">
-                DB: {{ getSavedInventoryQuantity(article.article_number) }}
-              </span>
-              <button class="add-btn" (click)="openQuantityModal(article); $event.stopPropagation()" title="Menge ändern">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-        <div class="loading-state" *ngIf="isLoading">
-          <div class="spinner"></div>
-          <p>Artikel werden geladen...</p>
-        </div>
-      </div>
-
-      <!-- Saved Inventory Data Section -->
-      <div class="saved-inventory-section">
-        <div class="section-header-toggle" (click)="toggleSavedInventory()">
-          <h2 class="section-title">
-            Bereits gezählte Artikel (aus DB)
-            <span class="badge-count" *ngIf="savedInventoryEntries.length > 0">
-              {{ savedInventoryEntries.length }}
             </span>
-          </h2>
-          <button class="toggle-btn" [class.expanded]="isSavedInventoryExpanded" title="Ein-/Ausklappen">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-            </svg>
-          </button>
-        </div>
-        <div class="saved-inventory-toolbar" *ngIf="savedInventoryEntries.length > 0" (click)="$event.stopPropagation()">
-          <button
-            class="clear-saved-btn"
-            type="button"
-            (click)="clearAllSavedEntries()">
-            Alle gespeicherten Einträge löschen
-          </button>
-        </div>
-        <div class="saved-inventory-content" [class.collapsed]="!isSavedInventoryExpanded">
-          <div class="saved-inventory-list" *ngIf="!isLoadingSavedData">
-            <div 
-              class="saved-inventory-entry" 
-              *ngFor="let entry of savedInventoryEntries; trackBy: trackByEntry">
-              <div class="entry-info">
-                <span class="entry-number">{{ entry.article_number }}</span>
-                <span class="entry-name">{{ entry.article_text }}</span>
-              </div>
-              <div class="entry-quantity">
-                <span class="quantity-value">{{ entry.quantity }}</span>
-              </div>
-              <div class="entry-actions">
-                <button 
-                  class="delete-saved-btn" 
-                  (click)="deleteSavedInventoryEntry(entry.article_number)"
-                  title="Gespeicherten Eintrag löschen">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                  </svg>
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="loading-state" *ngIf="isLoadingSavedData">
-            <div class="spinner"></div>
-            <p>Gespeicherte Daten werden geladen...</p>
-          </div>
-          <div class="empty-state" *ngIf="!isLoadingSavedData && savedInventoryEntries.length === 0">
-            <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
-            </svg>
-            <h3>Keine gespeicherten Inventur-Daten</h3>
-            <p>Es wurden noch keine Artikel in der Datenbank gespeichert.</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- History Section -->
-      <div class="history-section">
-        <div class="section-header-toggle" (click)="toggleHistory()">
-          <h2 class="section-title">
-            Eingabe-Historie
-            <span class="badge-count" *ngIf="inventoryHistory.length > 0">
-              {{ inventoryHistory.length }}
+          </span>
+          <ng-container *ngIf="getInventoryQuantity(article.article_number) as counted; else notCounted">
+            <span class="count unsaved">+{{ counted }}<span class="sr-only"> neu gezählt</span></span>
+          </ng-container>
+          <ng-template #notCounted>
+            <span class="count saved" *ngIf="getSavedInventoryQuantity(article.article_number) as saved; else open">
+              <i class="bi bi-check-lg" aria-hidden="true"></i>{{ saved }}<span class="sr-only"> gespeichert</span>
             </span>
-          </h2>
-          <div class="header-actions">
-            <button 
-              class="clear-history-btn" 
-              (click)="clearHistory(); $event.stopPropagation()"
-              *ngIf="inventoryHistory.length > 0"
-              title="Historie löschen">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-              </svg>
-            </button>
-            <button class="toggle-btn" [class.expanded]="isHistoryExpanded" title="Ein-/Ausklappen">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-        <div class="history-content" [class.collapsed]="!isHistoryExpanded">
-          <div class="history-list" *ngIf="!isLoading && inventoryHistory.length > 0">
-            <div 
-              class="history-entry" 
-              *ngFor="let entry of inventoryHistory.slice().reverse(); trackBy: trackByHistoryEntry">
-              <div class="entry-info">
-                <span class="entry-number">{{ entry.article_number }}</span>
-                <span class="entry-name" *ngIf="entry.article_text">{{ entry.article_text }}</span>
-              </div>
-              <div class="entry-quantity">
-                <span class="quantity-value" [class.negative]="entry.quantity < 0">
-                  {{ entry.quantity > 0 ? '+' : '' }}{{ entry.quantity }}
-                </span>
-              </div>
-              <div class="entry-timestamp">
-                <span class="timestamp-value">{{ formatTimestamp(entry.timestamp) }}</span>
-              </div>
-            </div>
-          </div>
-          <div class="empty-state" *ngIf="!isLoading && inventoryHistory.length === 0">
-            <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-            </svg>
-            <h3>Keine Historie</h3>
-            <p>Es wurden noch keine Mengen eingegeben.</p>
-          </div>
-        </div>
-      </div>
+          </ng-template>
+          <ng-template #open>
+            <span class="count"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="sr-only">Menge eingeben</span></span>
+          </ng-template>
+        </button>
+      </li>
+    </ul>
+
+    <button type="button" class="more" #moreTrigger *ngIf="visibleCount < filteredArticles.length" (click)="showMoreArticles()">
+      Weitere Artikel anzeigen
+    </button>
+
+    <div class="note" *ngIf="isLoading && articles.length === 0" role="status">
+      <span class="spinner"></span>
+      <p>Artikel werden geladen</p>
     </div>
+    <div class="note" *ngIf="articlesFailed && articles.length === 0" role="alert">
+      <p><strong>Die Artikel konnten nicht geladen werden.</strong></p>
+      <p>Prüfen Sie die Verbindung und laden Sie die Liste neu.</p>
+      <button type="button" class="btn" (click)="loadArticles()">Neu laden</button>
+    </div>
+    <div class="note" *ngIf="articles.length > 0 && filteredArticles.length === 0">
+      <ng-container *ngIf="isSearchTooShort; else noMatch">
+        <p>Geben Sie mindestens 3 Zeichen ein.</p>
+      </ng-container>
+      <ng-template #noMatch>
+        <p><strong>Kein Artikel passt zu Suche und Filter.</strong></p>
+        <button type="button" class="btn" (click)="resetFilters()">Suche und Filter zurücksetzen</button>
+      </ng-template>
+    </div>
+  </section>
 
-    <!-- Right Column: Inventory Entries -->
-    <div class="right-column">
-      <div class="inventory-section">
-        <div class="section-header">
-          <h2 class="section-title">Inventur-Einträge</h2>
-          <div class="section-actions">
-            <!-- Export Type Toggle -->
-            <div class="export-toggle-container">
-              <label class="toggle-label">
-                <span class="toggle-text">{{ isFullInventory ? 'Gesamtinventur' : 'Teilinventur' }}</span>
-                <div class="toggle-switch" [class.active]="isFullInventory" (click)="isFullInventory = !isFullInventory">
-                  <div class="toggle-slider"></div>
-                </div>
-              </label>
-            </div>
-            <button 
-              class="action-btn export-btn" 
-              (click)="exportInventory()"
-              [disabled]="isLoading">
-              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" *ngIf="!isLoading">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-              </svg>
-              <div class="spinner" *ngIf="isLoading"></div>
-              {{ isLoading ? 'Wird exportiert...' : 'Export' }}
-            </button>
-            <button 
-              class="action-btn clear-btn" 
-              (click)="clearAllEntries()"
-              [disabled]="inventoryEntries.length === 0">
-              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-              </svg>
-              Alle löschen
-            </button>
-          </div>
-        </div>
+  <!-- Zählung, Gespeichert, Verlauf -->
+  <div class="side">
+    <nav class="tabs" aria-label="Ansicht">
+      <button type="button" class="tab tab-articles" [class.active]="activeView === 'articles'" [attr.aria-pressed]="activeView === 'articles'" (click)="setView('articles')">Artikel</button>
+      <button type="button" class="tab tab-session" [class.active]="activeView === 'session'" [attr.aria-pressed]="activeView === 'session'" (click)="setView('session')">
+        Zählung <span class="tab-count unsaved" *ngIf="inventoryEntries.length">{{ inventoryEntries.length }}</span>
+      </button>
+      <button type="button" class="tab" [class.active]="activeView === 'saved'" [attr.aria-pressed]="activeView === 'saved'" (click)="setView('saved')">
+        Gespeichert <span class="tab-count" *ngIf="savedInventoryEntries.length">{{ savedInventoryEntries.length }}</span>
+      </button>
+      <button type="button" class="tab" [class.active]="activeView === 'history'" [attr.aria-pressed]="activeView === 'history'" (click)="setView('history')">Verlauf</button>
+    </nav>
 
-        <div class="inventory-summary" *ngIf="inventoryEntries.length > 0">
-          <div class="summary-item">
-            <span class="summary-label">Gesamtmenge:</span>
-            <span class="summary-value">{{ getTotalQuantity() }}</span>
-          </div>
-        </div>
-
-        <div class="inventory-entries" *ngIf="inventoryEntries.length > 0">
-          <div 
-            class="inventory-entry" 
-            *ngFor="let entry of inventoryEntries; trackBy: trackByEntry">
-            <div class="entry-info">
-              <span class="entry-number">{{ entry.article_number }}</span>
-              <span class="entry-name">{{ entry.article_text }}</span>
-            </div>
-            <div class="entry-quantity">
-              <span class="quantity-value">{{ entry.quantity }}</span>
-            </div>
-            <div class="entry-actions">
-              <button 
-                class="remove-btn" 
-                (click)="removeEntry(entry.article_number)"
-                title="Eintrag entfernen">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div class="empty-state" *ngIf="inventoryEntries.length === 0">
-          <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
-          </svg>
-          <h3>Keine Inventur-Einträge</h3>
-          <p>Geben Sie Artikelnummern und Mengen ein, um mit der Inventur zu beginnen.</p>
-        </div>
-
-        <div class="save-section" *ngIf="inventoryEntries.length > 0">
-          <button 
-            class="save-btn" 
-            (click)="saveInventory()"
-            [disabled]="isLoading">
-            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" *ngIf="!isLoading">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
-            </svg>
-            <div class="spinner" *ngIf="isLoading"></div>
-            {{ isLoading ? 'Wird gespeichert...' : 'Inventur speichern' }}
+    <section class="panel panel-session" aria-label="Aktuelle Zählung">
+      <ul class="entries" *ngIf="inventoryEntries.length > 0; else noSession">
+        <li *ngFor="let entry of inventoryEntries; trackBy: trackByEntry">
+          <button type="button" class="entry-open" (click)="editEntry(entry)">
+            <span class="row-text">
+              <span class="row-name">{{ entry.article_text }}</span>
+              <span class="row-meta"><span>{{ entry.article_number }}</span></span>
+            </span>
+            <span class="qty unsaved">+{{ entry.quantity }}</span>
           </button>
+          <button type="button" class="icon-btn" (click)="removeEntry(entry.article_number)" [attr.aria-label]="(entry.article_text || entry.article_number) + ' aus Zählung entfernen'">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        </li>
+      </ul>
+      <div class="panel-tools" *ngIf="inventoryEntries.length > 0">
+        <button type="button" class="btn-text danger" (click)="clearAllEntries()">Zählung verwerfen</button>
+      </div>
+      <ng-template #noSession>
+        <div class="note">
+          <p><strong>Noch nichts neu gezählt.</strong></p>
+          <p>Tippen Sie in der Liste auf einen Artikel oder scannen Sie den Barcode, um eine Menge einzugeben.</p>
         </div>
+      </ng-template>
+    </section>
+
+    <section class="panel panel-saved" aria-label="Gespeicherte Mengen">
+      <div class="export">
+        <div class="segmented" role="radiogroup" aria-label="Umfang der Exportdatei">
+          <label><input type="radio" name="exportScope" [value]="true" [(ngModel)]="isFullInventory"><span>Alle Artikel</span></label>
+          <label><input type="radio" name="exportScope" [value]="false" [(ngModel)]="isFullInventory"><span>Nur gezählte</span></label>
+        </div>
+        <button type="button" class="btn" (click)="exportInventory()" [disabled]="isLoading">
+          <i class="bi bi-download" aria-hidden="true"></i> CSV exportieren
+        </button>
+        <p class="hint">
+          {{ isFullInventory ? 'Gesamtinventur: Offene Artikel stehen mit Menge 0 in der Datei.' : 'Teilinventur: Die Datei enthält nur gespeicherte Mengen.' }}
+        </p>
+      </div>
+
+      <ul class="entries" *ngIf="savedInventoryEntries.length > 0">
+        <li *ngFor="let entry of savedInventoryEntries; trackBy: trackByEntry">
+          <span class="row-text">
+            <span class="row-name">{{ entry.article_text }}</span>
+            <span class="row-meta"><span>{{ entry.article_number }}</span></span>
+          </span>
+          <span class="qty saved">{{ entry.quantity }}</span>
+          <button type="button" class="icon-btn" (click)="deleteSavedInventoryEntry(entry.article_number)" [attr.aria-label]="'Gespeicherte Menge von ' + (entry.article_text || entry.article_number) + ' löschen'">
+            <i class="bi bi-trash3" aria-hidden="true"></i>
+          </button>
+        </li>
+      </ul>
+      <div class="panel-tools" *ngIf="savedInventoryEntries.length > 0">
+        <button type="button" class="btn-text danger" (click)="clearAllSavedEntries()">Alle gespeicherten Mengen löschen</button>
+      </div>
+      <div class="note" *ngIf="isLoadingSavedData && savedInventoryEntries.length === 0" role="status">
+        <span class="spinner"></span>
+        <p>Gespeicherte Mengen werden geladen</p>
+      </div>
+      <div class="note" *ngIf="!isLoadingSavedData && savedInventoryEntries.length === 0">
+        <p><strong>Noch keine Mengen gespeichert.</strong></p>
+        <p>Nach „Inventur speichern“ stehen die gezählten Artikel hier.</p>
+      </div>
+    </section>
+
+    <section class="panel panel-history" aria-label="Verlauf">
+      <ul class="entries" *ngIf="inventoryHistory.length > 0; else noHistory">
+        <li *ngFor="let entry of inventoryHistory.slice().reverse(); trackBy: trackByHistoryEntry">
+          <span class="row-text">
+            <span class="row-name">{{ entry.article_text || entry.article_number }}</span>
+            <span class="row-meta"><span>{{ entry.article_number }}</span><span>{{ formatTimestamp(entry.timestamp) }}</span></span>
+          </span>
+          <span class="qty" [class.negative]="entry.quantity < 0">{{ entry.quantity > 0 ? '+' : '' }}{{ entry.quantity }}</span>
+        </li>
+      </ul>
+      <div class="panel-tools" *ngIf="inventoryHistory.length > 0">
+        <button type="button" class="btn-text danger" (click)="clearHistory()">Verlauf löschen</button>
+      </div>
+      <ng-template #noHistory>
+        <div class="note">
+          <p><strong>Noch keine Eingaben.</strong></p>
+          <p>Jede eingegebene Menge wird hier mit Uhrzeit festgehalten, nur auf diesem Gerät.</p>
+        </div>
+      </ng-template>
+    </section>
+
+    <div class="savebar" *ngIf="inventoryEntries.length > 0">
+      <button type="button" class="savebar-summary" (click)="setView('session')">
+        <strong>{{ inventoryEntries.length }} Artikel</strong>
+        <span>Gesamtmenge {{ formatCount(getTotalQuantity()) }}</span>
+      </button>
+      <button type="button" class="btn primary" (click)="saveInventory()" [disabled]="isLoading">
+        <span class="spinner" *ngIf="isLoading"></span>
+        Inventur speichern
+      </button>
+    </div>
+  </div>
+
+  <!-- Meldungen -->
+  <div class="toast" role="status" *ngIf="showSuccessMessage" [@fadeInOut]>
+    <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+    <span>{{ successMessage }}</span>
+  </div>
+  <div class="toast error" role="alert" *ngIf="errorMessage" [@fadeInOut]>
+    <span>{{ errorMessage }}</span>
+    <button type="button" class="icon-btn" (click)="errorMessage = ''" aria-label="Meldung schließen"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+  </div>
+
+  <!-- Menge eingeben -->
+  <div class="overlay" *ngIf="showQuantityModal && selectedArticle" (click)="closeQuantityModal()">
+    <form class="dialog" role="dialog" aria-modal="true" aria-labelledby="quantityTitle" cdkTrapFocus cdkTrapFocusAutoCapture (click)="$event.stopPropagation()" (ngSubmit)="addToInventoryFromModal()">
+      <h2 id="quantityTitle">{{ selectedArticle.article_text || selectedArticle.article_number }}</h2>
+      <p class="row-meta">
+        <span>{{ selectedArticle.article_number }}</span>
+        <span *ngIf="selectedArticle.category">{{ categoryLabel(selectedArticle.category) }}</span>
+      </p>
+      <p class="article-note" *ngIf="selectedArticle.article_notes">{{ selectedArticle.article_notes }}</p>
+
+      <label class="field-label" for="quantityInput">Menge</label>
+      <div class="stepper">
+        <button type="button" (click)="stepQuantity(-1)" aria-label="Eins weniger"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+        <input
+          id="quantityInput"
+          name="quantity"
+          type="number"
+          step="any"
+          [(ngModel)]="quantityInput"
+          placeholder="0"
+          autocomplete="off"
+          enterkeyhint="done"
+          aria-describedby="quantityHint"
+          cdkFocusInitial>
+        <button type="button" (click)="stepQuantity(1)" aria-label="Eins mehr"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+      </div>
+      <p class="hint problem" id="quantityHint" role="alert" *ngIf="quantityProblem; else quantityInfo">{{ quantityProblem }}</p>
+      <ng-template #quantityInfo>
+        <p class="hint" id="quantityHint">Eine negative Zahl zieht von dieser Zählung ab.</p>
+      </ng-template>
+
+      <dl class="sums" *ngIf="getSavedInventoryQuantity(selectedArticle.article_number) || getInventoryQuantity(selectedArticle.article_number)">
+        <div *ngIf="getSavedInventoryQuantity(selectedArticle.article_number) as saved">
+          <dt>Bereits gespeichert</dt><dd>{{ saved }}</dd>
+        </div>
+        <div *ngIf="getInventoryQuantity(selectedArticle.article_number) as counted">
+          <dt>Bisher in dieser Zählung</dt><dd>{{ counted }}</dd>
+        </div>
+        <div class="total" *ngIf="quantityInput && !quantityProblem">
+          <dt>Bestand nach dem Speichern</dt><dd>{{ getSavedInventoryQuantity(selectedArticle.article_number) + resultingQuantity }}</dd>
+        </div>
+      </dl>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn" (click)="closeQuantityModal()">Abbrechen</button>
+        <button type="submit" class="btn primary" [disabled]="!quantityInput || !!quantityProblem">{{ quantityActionLabel }}</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Eintrag aus Zählung entfernen -->
+  <div class="overlay" *ngIf="showConfirmRemoveModal && selectedEntryToRemove" (click)="cancelRemoveEntry()">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="removeTitle" cdkTrapFocus cdkTrapFocusAutoCapture (click)="$event.stopPropagation()">
+      <h2 id="removeTitle">Aus Zählung entfernen?</h2>
+      <p>{{ selectedEntryToRemove.article_text || selectedEntryToRemove.article_number }} mit Menge {{ selectedEntryToRemove.quantity }} wird aus der aktuellen Zählung entfernt. Gespeicherte Mengen bleiben unverändert.</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" (click)="cancelRemoveEntry()">Abbrechen</button>
+        <button type="button" class="btn danger" (click)="confirmRemoveEntry()">Entfernen</button>
       </div>
     </div>
   </div>
 
-  <!-- Quantity Modal -->
-  <div class="modal-overlay" *ngIf="showQuantityModal" (click)="closeQuantityModal()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h3>Menge ändern</h3>
-        <button class="close-btn" (click)="closeQuantityModal()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-          </svg>
-        </button>
-      </div>
-      <div class="modal-body" *ngIf="selectedArticle">
-        <div class="article-info">
-          <h4>{{ selectedArticle.article_number }}</h4>
-          <p>{{ selectedArticle.article_text }}</p>
-          <span class="category">{{ selectedArticle.category }}</span>
-        </div>
-        <div class="article-notes-section" *ngIf="selectedArticle.article_notes">
-          <div class="notes-label">
-            <svg class="notes-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-            </svg>
-            <span>Anmerkungen:</span>
-          </div>
-          <div class="notes-content">{{ selectedArticle.article_notes }}</div>
-        </div>
-        <div class="quantity-input-section">
-          <label for="quantityInput">Menge (positiv zum Hinzufügen, negativ zum Abziehen):</label>
-          <input
-            id="quantityInput"
-            type="number"
-            [(ngModel)]="quantityInput"
-            min="-9999"
-            max="9999"
-            class="quantity-input"
-            #quantityInputRef
-            (keyup.enter)="addToInventoryFromModal()"
-            placeholder="Menge eingeben (z.B. +5 oder -3)..."
-          >
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button class="btn-cancel" (click)="closeQuantityModal()">Abbrechen</button>
-        <button class="btn-confirm" (click)="addToInventoryFromModal()" [disabled]="!quantityInput || quantityInput === 0">
-          Übernehmen
-        </button>
+  <!-- Gespeicherte Menge löschen -->
+  <div class="overlay" *ngIf="showConfirmDeleteModal && selectedEntryToDelete" (click)="cancelDeleteSavedEntry()">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="deleteTitle" cdkTrapFocus cdkTrapFocusAutoCapture (click)="$event.stopPropagation()">
+      <h2 id="deleteTitle">Gespeicherte Menge löschen?</h2>
+      <p>{{ selectedEntryToDelete.article_text || selectedEntryToDelete.article_number }} mit Menge {{ selectedEntryToDelete.quantity }} wird gelöscht und gilt wieder als offen. Das lässt sich nicht rückgängig machen.</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" (click)="cancelDeleteSavedEntry()">Abbrechen</button>
+        <button type="button" class="btn danger" (click)="confirmDeleteSavedEntry()">Löschen</button>
       </div>
     </div>
   </div>
 
-  <!-- Confirm Remove Entry Modal -->
-  <div class="modal-overlay" *ngIf="showConfirmRemoveModal" (click)="cancelRemoveEntry()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h3>Eintrag entfernen</h3>
-        <button class="close-btn" (click)="cancelRemoveEntry()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-          </svg>
-        </button>
+  <!-- Alle gespeicherten Mengen löschen -->
+  <div class="overlay" *ngIf="showConfirmClearAllSavedModal" (click)="cancelClearAllSavedEntries()">
+    <form class="dialog" role="dialog" aria-modal="true" aria-labelledby="clearSavedTitle" cdkTrapFocus cdkTrapFocusAutoCapture (click)="$event.stopPropagation()" (ngSubmit)="confirmClearAllSavedEntries()">
+      <h2 id="clearSavedTitle">Alle gespeicherten Mengen löschen?</h2>
+      <p>{{ savedInventoryEntries.length }} gespeicherte Artikel werden gelöscht. Das lässt sich nicht rückgängig machen. Geben Sie zur Bestätigung zweimal das Passwort ein.</p>
+      <label class="field-label" for="clearAllPasswordFirst">Passwort</label>
+      <input id="clearAllPasswordFirst" name="passwordFirst" class="text-input" type="password" autocomplete="off" cdkFocusInitial
+        [(ngModel)]="clearAllPasswordFirst" (ngModelChange)="clearAllPasswordError = ''">
+      <label class="field-label" for="clearAllPasswordSecond">Passwort wiederholen</label>
+      <input id="clearAllPasswordSecond" name="passwordSecond" class="text-input" type="password" autocomplete="off"
+        [(ngModel)]="clearAllPasswordSecond" (ngModelChange)="clearAllPasswordError = ''">
+      <p class="hint problem" role="alert" *ngIf="clearAllPasswordError">{{ clearAllPasswordError }}</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" (click)="cancelClearAllSavedEntries()">Abbrechen</button>
+        <button type="submit" class="btn danger" [disabled]="!isClearAllPasswordValid()">Alle löschen</button>
       </div>
-      <div class="modal-body" *ngIf="selectedEntryToRemove">
-        <div class="confirm-message">
-          <svg class="warning-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-          </svg>
-          <div class="entry-details">
-            <p>Möchten Sie diesen Inventur-Eintrag wirklich entfernen?</p>
-            <div class="entry-preview">
-              <div class="preview-item">
-                <span class="preview-label">Artikelnummer:</span>
-                <span class="preview-value">{{ selectedEntryToRemove.article_number }}</span>
-              </div>
-              <div class="preview-item" *ngIf="selectedEntryToRemove.article_text">
-                <span class="preview-label">Artikelname:</span>
-                <span class="preview-value">{{ selectedEntryToRemove.article_text }}</span>
-              </div>
-              <div class="preview-item">
-                <span class="preview-label">Menge:</span>
-                <span class="preview-value">{{ selectedEntryToRemove.quantity }}</span>
-              </div>
-            </div>
-          </div>
-          <p class="warning-text">Der Eintrag wird aus der aktuellen Inventur entfernt.</p>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button class="btn-cancel" (click)="cancelRemoveEntry()">Abbrechen</button>
-        <button class="btn-confirm btn-danger" (click)="confirmRemoveEntry()">
-          Entfernen
-        </button>
+    </form>
+  </div>
+
+  <!-- Zählung verwerfen -->
+  <div class="overlay" *ngIf="showConfirmClearModal" (click)="cancelClearAllEntries()">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="clearTitle" cdkTrapFocus cdkTrapFocusAutoCapture (click)="$event.stopPropagation()">
+      <h2 id="clearTitle">Zählung verwerfen?</h2>
+      <p>{{ inventoryEntries.length }} neu gezählte Artikel werden verworfen, ohne gespeichert zu werden. Das lässt sich nicht rückgängig machen.</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" (click)="cancelClearAllEntries()">Abbrechen</button>
+        <button type="button" class="btn danger" (click)="confirmClearAllEntries()">Verwerfen</button>
       </div>
     </div>
   </div>
 
-  <!-- Confirm Delete Single Entry Modal -->
-  <div class="modal-overlay" *ngIf="showConfirmDeleteModal" (click)="cancelDeleteSavedEntry()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h3>Eintrag löschen</h3>
-        <button class="close-btn" (click)="cancelDeleteSavedEntry()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-          </svg>
-        </button>
-      </div>
-      <div class="modal-body" *ngIf="selectedEntryToDelete">
-        <div class="confirm-message">
-          <svg class="warning-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-          </svg>
-          <div class="entry-details">
-            <p>Möchten Sie den gespeicherten Inventur-Eintrag wirklich löschen?</p>
-            <div class="entry-preview">
-              <div class="preview-item">
-                <span class="preview-label">Artikelnummer:</span>
-                <span class="preview-value">{{ selectedEntryToDelete.article_number }}</span>
-              </div>
-              <div class="preview-item" *ngIf="selectedEntryToDelete.article_text">
-                <span class="preview-label">Artikelname:</span>
-                <span class="preview-value">{{ selectedEntryToDelete.article_text }}</span>
-              </div>
-              <div class="preview-item">
-                <span class="preview-label">Menge:</span>
-                <span class="preview-value">{{ selectedEntryToDelete.quantity }}</span>
-              </div>
-            </div>
-          </div>
-          <p class="warning-text">Diese Aktion kann nicht rückgängig gemacht werden.</p>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button class="btn-cancel" (click)="cancelDeleteSavedEntry()">Abbrechen</button>
-        <button class="btn-confirm btn-danger" (click)="confirmDeleteSavedEntry()">
-          Löschen
-        </button>
+  <!-- Inventur speichern -->
+  <div class="overlay" *ngIf="showConfirmSaveModal" (click)="cancelSaveInventory()">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="saveTitle" cdkTrapFocus cdkTrapFocusAutoCapture (click)="$event.stopPropagation()">
+      <h2 id="saveTitle">Inventur speichern?</h2>
+      <p>{{ inventoryEntries.length }} Artikel mit der Gesamtmenge {{ formatCount(getTotalQuantity()) }} werden gespeichert. Bereits gespeicherte Mengen werden dabei nicht ersetzt, die neuen kommen dazu.</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" (click)="cancelSaveInventory()">Abbrechen</button>
+        <button type="button" class="btn primary" (click)="confirmSaveInventory()">Speichern</button>
       </div>
     </div>
   </div>
 
-  <!-- Confirm Clear All Saved Entries Modal -->
-  <div class="modal-overlay" *ngIf="showConfirmClearAllSavedModal" (click)="cancelClearAllSavedEntries()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h3>Alle gespeicherten Einträge löschen</h3>
-        <button class="close-btn" (click)="cancelClearAllSavedEntries()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-          </svg>
-        </button>
-      </div>
-      <div class="modal-body">
-        <div class="confirm-message">
-          <svg class="warning-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-          </svg>
-          <p>Möchten Sie wirklich alle <strong>{{ savedInventoryEntries.length }}</strong> gespeicherten Inventur-Einträge aus der Datenbank löschen?</p>
-          <p class="warning-text">Diese Aktion kann nicht rückgängig gemacht werden.</p>
-        </div>
-        <div class="password-confirm-section">
-          <label for="clearAllPasswordFirst">Passwort</label>
-          <input
-            id="clearAllPasswordFirst"
-            class="password-input"
-            type="password"
-            autocomplete="off"
-            [(ngModel)]="clearAllPasswordFirst"
-            (ngModelChange)="clearAllPasswordError = ''"
-            placeholder="Passwort eingeben">
-          <label for="clearAllPasswordSecond">Passwort wiederholen</label>
-          <input
-            id="clearAllPasswordSecond"
-            class="password-input"
-            type="password"
-            autocomplete="off"
-            [(ngModel)]="clearAllPasswordSecond"
-            (ngModelChange)="clearAllPasswordError = ''"
-            placeholder="Passwort erneut eingeben"
-            (keyup.enter)="confirmClearAllSavedEntries()">
-          <p class="password-error" *ngIf="clearAllPasswordError">{{ clearAllPasswordError }}</p>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button class="btn-cancel" (click)="cancelClearAllSavedEntries()">Abbrechen</button>
-        <button
-          class="btn-confirm btn-danger"
-          (click)="confirmClearAllSavedEntries()"
-          [disabled]="!isClearAllPasswordValid()">
-          Alle löschen
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Confirm Clear All Modal -->
-  <div class="modal-overlay" *ngIf="showConfirmClearModal" (click)="cancelClearAllEntries()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h3>Alle Einträge löschen</h3>
-        <button class="close-btn" (click)="cancelClearAllEntries()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-          </svg>
-        </button>
-      </div>
-      <div class="modal-body">
-        <div class="confirm-message">
-          <svg class="warning-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-          </svg>
-          <p>Möchten Sie wirklich alle <strong>{{ inventoryEntries.length }}</strong> Inventur-Einträge löschen?</p>
-          <p class="warning-text">Diese Aktion kann nicht rückgängig gemacht werden.</p>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button class="btn-cancel" (click)="cancelClearAllEntries()">Abbrechen</button>
-        <button class="btn-confirm btn-danger" (click)="confirmClearAllEntries()">
-          Alle löschen
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Confirm Save Inventory Modal -->
-  <div class="modal-overlay" *ngIf="showConfirmSaveModal" (click)="cancelSaveInventory()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h3>Inventur speichern</h3>
-        <button class="close-btn" (click)="cancelSaveInventory()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-          </svg>
-        </button>
-      </div>
-      <div class="modal-body">
-        <div class="confirm-message">
-          <svg class="warning-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
-          </svg>
-          <p>Möchten Sie wirklich <strong>{{ inventoryEntries.length }}</strong> Inventur-Einträge in der Datenbank speichern?</p>
-          <div class="inventory-summary" style="margin-top: 1rem; padding: 0.75rem; background: #f8fafc; border-radius: 6px;">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-weight: 500; color: #374151;">Gesamtmenge:</span>
-              <span style="font-size: 1.125rem; font-weight: 700; color: #1e293b;">{{ getTotalQuantity() }}</span>
-            </div>
-          </div>
-          <p class="warning-text" style="margin-top: 1rem;">Die aktuelle Inventur wird in der Datenbank gespeichert und die Inventur-Einträge werden zurückgesetzt.</p>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button class="btn-cancel" (click)="cancelSaveInventory()">Abbrechen</button>
-        <button class="btn-confirm" (click)="confirmSaveInventory()">
-          Speichern
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Barcode Scanner Modal -->
-  <div class="scanner-modal" *ngIf="isScanning">
-    <div class="scanner-overlay" (click)="stopScanner()"></div>
-    <div class="scanner-container">
-      <div class="scanner-header">
-        <h3>Barcode Scanner</h3>
-        <button class="close-scanner-btn" (click)="stopScanner()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-          </svg>
-        </button>
-      </div>
-      <div class="scanner-content">
-        <zxing-scanner 
+  <!-- Barcode-Scanner -->
+  <div class="overlay" *ngIf="isScanning" (click)="stopScanner()">
+    <div class="dialog scanner" role="dialog" aria-modal="true" aria-labelledby="scannerTitle" cdkTrapFocus cdkTrapFocusAutoCapture (click)="$event.stopPropagation()">
+      <h2 id="scannerTitle">Barcode scannen</h2>
+      <p>Halten Sie die Kamera auf den Barcode.</p>
+      <div class="scanner-view">
+        <zxing-scanner
           #scanner
           [device]="selectedDevice"
           [videoConstraints]="videoConstraints"
@@ -592,8 +362,8 @@
           (scanSuccess)="onCodeResult($event)">
         </zxing-scanner>
       </div>
-      <div class="scanner-instructions">
-        <p>Richten Sie die Kamera auf den Barcode</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" (click)="stopScanner()">Abbrechen</button>
       </div>
     </div>
   </div>

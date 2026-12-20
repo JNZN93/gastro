@@ -71,6 +71,7 @@ export class AppComponent implements OnInit, OnDestroy {
       url.includes('/route-planning') ||
       url.includes('/reports') ||
       url.includes('/offers') ||
+      url.startsWith('/inventory') ||
       url.includes('/customer-order/') ||
       url.includes('/customer-price-overview') ||
       url.includes('/mitarbeiterplanung') ||
