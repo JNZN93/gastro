@@ -8,6 +8,7 @@ import { trigger, transition, style, animate } from '@angular/animations';
 import { ZXingScannerComponent, ZXingScannerModule } from '@zxing/ngx-scanner';
 import { BarcodeFormat } from '@zxing/browser';
 import { PfandLink, buildPfandLinks, computeAutoPfand, isPfandArticle } from './inventory-pfand';
+import { encodeWindows1252 } from '../utils/windows-1252.util';
 
 interface Article {
   article_number: string;
@@ -746,11 +747,9 @@ export class InventoryComponent implements OnInit, OnDestroy {
               .map(entry => `${entry.article_number};${entry.quantity}`)
               .join('\n');
             
-            // Download CSV mit UTF-8 BOM für korrekte Erkennung von Umlauten in Excel
+            // Windows-1252 statt UTF-8: Sonst erkennt orgaMAX Artikelnummern mit Umlaut oder ß nicht
             const exportType = this.isFullInventory ? 'gesamt' : 'teil';
-            // UTF-8 BOM: EF BB BF (explizit als Bytes für maximale Kompatibilität)
-            const BOM = new Uint8Array([0xEF, 0xBB, 0xBF]);
-            const blob = new Blob([BOM, csvContent], { type: 'text/csv;charset=utf-8;' });
+            const blob = new Blob([encodeWindows1252(csvContent)], { type: 'text/csv;charset=windows-1252' });
             const link = document.createElement('a');
             const url = URL.createObjectURL(blob);
             link.setAttribute('href', url);
