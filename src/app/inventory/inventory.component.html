@@ -65,16 +65,17 @@
             <span class="row-meta">
               <span>{{ article.article_number }}</span>
               <span *ngIf="article.category">{{ categoryLabel(article.category) }}</span>
-              <span class="row-saved" *ngIf="getInventoryQuantity(article.article_number) && getSavedInventoryQuantity(article.article_number)">
-                {{ getSavedInventoryQuantity(article.article_number) }} gespeichert
+              <span class="row-saved" *ngIf="getSessionTotal(article.article_number) && getSavedTotal(article.article_number)">
+                {{ getSavedTotal(article.article_number) }} gespeichert
               </span>
+              <span class="row-auto" *ngIf="getAutoPfandTotal(article.article_number)">inkl. Pfand aus Artikeln</span>
             </span>
           </span>
-          <ng-container *ngIf="getInventoryQuantity(article.article_number) as counted; else notCounted">
+          <ng-container *ngIf="getSessionTotal(article.article_number) as counted; else notCounted">
             <span class="count unsaved">+{{ counted }}<span class="sr-only"> neu gezählt</span></span>
           </ng-container>
           <ng-template #notCounted>
-            <span class="count saved" *ngIf="getSavedInventoryQuantity(article.article_number) as saved; else open">
+            <span class="count saved" *ngIf="getSavedTotal(article.article_number) as saved; else open">
               <i class="bi bi-check-lg" aria-hidden="true"></i>{{ saved }}<span class="sr-only"> gespeichert</span>
             </span>
           </ng-template>
@@ -137,6 +138,18 @@
           </button>
         </li>
       </ul>
+      <div class="auto-pfand" *ngIf="autoPfandSessionLines.length > 0">
+        <h3>Pfand automatisch mitgezählt</h3>
+        <ul class="entries">
+          <li *ngFor="let line of autoPfandSessionLines; trackBy: trackByEntry">
+            <span class="row-text">
+              <span class="row-name">{{ line.article_text }}</span>
+              <span class="row-meta"><span>{{ line.article_number }}</span></span>
+            </span>
+            <span class="qty unsaved">+{{ line.quantity }}</span>
+          </li>
+        </ul>
+      </div>
       <div class="panel-tools" *ngIf="inventoryEntries.length > 0">
         <button type="button" class="btn-text danger" (click)="clearAllEntries()">Zählung verwerfen</button>
       </div>
@@ -174,6 +187,19 @@
           </button>
         </li>
       </ul>
+      <div class="auto-pfand" *ngIf="autoPfandSavedLines.length > 0">
+        <h3>Pfand automatisch aus gespeicherten Artikeln</h3>
+        <p class="hint">Kommt beim Export zur von Hand gezählten Menge dazu.</p>
+        <ul class="entries">
+          <li *ngFor="let line of autoPfandSavedLines; trackBy: trackByEntry">
+            <span class="row-text">
+              <span class="row-name">{{ line.article_text }}</span>
+              <span class="row-meta"><span>{{ line.article_number }}</span></span>
+            </span>
+            <span class="qty saved">{{ line.quantity }}</span>
+          </li>
+        </ul>
+      </div>
       <div class="panel-tools" *ngIf="savedInventoryEntries.length > 0">
         <button type="button" class="btn-text danger" (click)="clearAllSavedEntries()">Alle gespeicherten Mengen löschen</button>
       </div>
@@ -260,15 +286,30 @@
         <p class="hint" id="quantityHint">Eine negative Zahl zieht von dieser Zählung ab.</p>
       </ng-template>
 
-      <dl class="sums" *ngIf="getSavedInventoryQuantity(selectedArticle.article_number) || getInventoryQuantity(selectedArticle.article_number)">
+      <p class="hint pfand-hint" *ngIf="linkedPfand(selectedArticle) as pfand">
+        <i class="bi bi-recycle" aria-hidden="true"></i>
+        {{ pfand.article.article_text }} ({{ pfand.article.article_number }}) wird {{ pfand.factor === 1 ? 'mit derselben Menge' : pfand.factor + '-mal je Stück' }} mitgezählt.
+      </p>
+      <p class="hint pfand-hint" *ngIf="isPfand(selectedArticle)">
+        Hier tragen Sie Pfand ein, der zusätzlich von Hand gezählt wurde, z. B. Leergut. Pfand aus gezählten Artikeln kommt automatisch dazu.
+      </p>
+
+      <dl class="sums" *ngIf="getSavedTotal(selectedArticle.article_number) || getSessionTotal(selectedArticle.article_number)">
         <div *ngIf="getSavedInventoryQuantity(selectedArticle.article_number) as saved">
-          <dt>Bereits gespeichert</dt><dd>{{ saved }}</dd>
+          <dt>{{ isPfand(selectedArticle) ? 'Von Hand gespeichert' : 'Bereits gespeichert' }}</dt><dd>{{ saved }}</dd>
+        </div>
+        <div *ngIf="getAutoPfandSaved(selectedArticle.article_number) as autoSaved">
+          <dt>Automatisch aus gespeicherten Artikeln</dt><dd>{{ autoSaved }}</dd>
         </div>
         <div *ngIf="getInventoryQuantity(selectedArticle.article_number) as counted">
-          <dt>Bisher in dieser Zählung</dt><dd>{{ counted }}</dd>
+          <dt>{{ isPfand(selectedArticle) ? 'Von Hand in dieser Zählung' : 'Bisher in dieser Zählung' }}</dt><dd>{{ counted }}</dd>
         </div>
-        <div class="total" *ngIf="quantityInput && !quantityProblem">
-          <dt>Bestand nach dem Speichern</dt><dd>{{ getSavedInventoryQuantity(selectedArticle.article_number) + resultingQuantity }}</dd>
+        <div *ngIf="getAutoPfandSession(selectedArticle.article_number) as autoSession">
+          <dt>Automatisch aus dieser Zählung</dt><dd>{{ autoSession }}</dd>
+        </div>
+        <div class="total" *ngIf="(quantityInput && !quantityProblem) || getAutoPfandTotal(selectedArticle.article_number)">
+          <dt>Bestand nach dem Speichern</dt>
+          <dd>{{ getSavedTotal(selectedArticle.article_number) + getAutoPfandSession(selectedArticle.article_number) + (quantityProblem ? getInventoryQuantity(selectedArticle.article_number) : resultingQuantity) }}</dd>
         </div>
       </dl>
 

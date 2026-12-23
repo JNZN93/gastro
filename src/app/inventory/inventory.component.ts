@@ -7,6 +7,7 @@ import { environment } from '../../environments/environment';
 import { trigger, transition, style, animate } from '@angular/animations';
 import { ZXingScannerComponent, ZXingScannerModule } from '@zxing/ngx-scanner';
 import { BarcodeFormat } from '@zxing/browser';
+import { PfandLink, buildPfandLinks, computeAutoPfand, isPfandArticle } from './inventory-pfand';
 
 interface Article {
   article_number: string;
@@ -16,6 +17,14 @@ interface Article {
   ean?: string;
   eans?: string[]; // Array von EANs aus product_eans Tabelle
   article_notes?: string; // Artikel-Notizen
+  custom_field_1?: string | null; // Artikelnummer des hinterlegten Pfand-Artikels
+}
+
+/** Automatisch mitgezählter Pfand, für die Listen in "Zählung" und "Gespeichert" */
+interface AutoPfandLine {
+  article_number: string;
+  article_text: string;
+  quantity: number;
 }
 
 interface InventoryEntry {
@@ -88,6 +97,14 @@ export class InventoryComponent implements OnInit, OnDestroy {
   private sessionQuantities = new Map<string, number>();
   private savedQuantities = new Map<string, number>();
   progress = { saved: 0, unsaved: 0, open: 0, total: 0 };
+
+  // Automatischer Pfand (siehe inventory-pfand.ts): Artikel → Pfand-Artikel, und je Pfand-Artikel
+  // die Menge, die aus gezählten Artikeln dazukommt. Von Hand gezählter Pfand steht in den Maps oben.
+  private pfandLinks = new Map<string, PfandLink>();
+  private autoPfandSession = new Map<string, number>();
+  private autoPfandSaved = new Map<string, number>();
+  autoPfandSessionLines: AutoPfandLine[] = [];
+  autoPfandSavedLines: AutoPfandLine[] = [];
 
   // Modal properties
   showQuantityModal: boolean = false;
@@ -301,13 +318,17 @@ export class InventoryComponent implements OnInit, OnDestroy {
   private refreshCounts(): void {
     this.sessionQuantities = new Map(this.inventoryEntries.map(e => [e.article_number, e.quantity]));
     this.savedQuantities = new Map(this.savedInventoryEntries.map(e => [e.article_number, e.quantity]));
+    this.autoPfandSession = computeAutoPfand(this.pfandLinks, this.sessionQuantities);
+    this.autoPfandSaved = computeAutoPfand(this.pfandLinks, this.savedQuantities);
+    this.autoPfandSessionLines = this.toAutoPfandLines(this.autoPfandSession);
+    this.autoPfandSavedLines = this.toAutoPfandLines(this.autoPfandSaved);
 
     let saved = 0;
     let unsaved = 0;
     for (const article of this.articles) {
-      if (this.sessionQuantities.has(article.article_number)) {
+      if (this.isInSession(article.article_number)) {
         unsaved++;
-      } else if (this.savedQuantities.has(article.article_number)) {
+      } else if (this.isSaved(article.article_number)) {
         saved++;
       }
     }
@@ -324,7 +345,27 @@ export class InventoryComponent implements OnInit, OnDestroy {
       return false;
     }
     return !this.onlyUncounted
-      || !(this.sessionQuantities.has(article.article_number) || this.savedQuantities.has(article.article_number));
+      || !(this.isInSession(article.article_number) || this.isSaved(article.article_number));
+  }
+
+  /** In dieser Zählung erfasst, von Hand oder als automatischer Pfand */
+  private isInSession(articleNumber: string): boolean {
+    return this.sessionQuantities.has(articleNumber) || this.autoPfandSession.has(articleNumber);
+  }
+
+  /** Gespeichert, von Hand oder als automatischer Pfand */
+  private isSaved(articleNumber: string): boolean {
+    return this.savedQuantities.has(articleNumber) || this.autoPfandSaved.has(articleNumber);
+  }
+
+  private toAutoPfandLines(auto: Map<string, number>): AutoPfandLine[] {
+    return [...auto.entries()]
+      .map(([article_number, quantity]) => ({
+        article_number,
+        quantity,
+        article_text: this.articles.find(a => a.article_number === article_number)?.article_text ?? ''
+      }))
+      .sort((a, b) => a.article_number.localeCompare(b.article_number));
   }
 
   /** Artikelnamen enthalten geschützte Leerzeichen, damit bricht der Text mitten im Wort um */
@@ -338,6 +379,7 @@ export class InventoryComponent implements OnInit, OnDestroy {
     this.http.get<any[]>(`${environment.apiUrl}/api/inventory/products`, { headers: this.getAuthHeaders() }).subscribe({
       next: (products) => {
         this.articles = this.withBreakableNames(products);
+        this.pfandLinks = buildPfandLinks(this.articles);
         this.categories = [...new Set(this.articles.map(a => a.category).filter(Boolean))]
           .sort((a, b) => a.localeCompare(b, 'de'));
         this.refreshCounts();
@@ -679,9 +721,12 @@ export class InventoryComponent implements OnInit, OnDestroy {
               inventoryMap.set(entry.article_number, entry.quantity);
             });
 
+            // Pfand: von Hand gezählte Menge plus die Menge aller gezählten Artikel, die auf ihn verweisen
+            const autoPfand = computeAutoPfand(buildPfandLinks(availableProducts), inventoryMap);
+
             // Erstelle Export-Liste: Alle verfügbaren Artikel mit ihren Mengen (0 wenn kein Eintrag)
             let exportEntries = availableProducts.map(product => {
-              const quantity = inventoryMap.get(product.article_number) || 0;
+              const quantity = (inventoryMap.get(product.article_number) || 0) + (autoPfand.get(product.article_number) || 0);
               return {
                 article_number: product.article_number,
                 quantity: quantity
@@ -745,6 +790,42 @@ export class InventoryComponent implements OnInit, OnDestroy {
 
   getSavedInventoryQuantity(articleNumber: string): number {
     return this.savedQuantities.get(articleNumber) ?? 0;
+  }
+
+  /** Pfand, der aus Artikeln dieser Zählung automatisch dazukommt */
+  getAutoPfandSession(articleNumber: string): number {
+    return this.autoPfandSession.get(articleNumber) ?? 0;
+  }
+
+  /** Pfand, der aus gespeicherten Artikeln automatisch dazukommt */
+  getAutoPfandSaved(articleNumber: string): number {
+    return this.autoPfandSaved.get(articleNumber) ?? 0;
+  }
+
+  /** Neu in dieser Zählung, von Hand und automatisch */
+  getSessionTotal(articleNumber: string): number {
+    return this.getInventoryQuantity(articleNumber) + this.getAutoPfandSession(articleNumber);
+  }
+
+  /** Gespeichert, von Hand und automatisch */
+  getSavedTotal(articleNumber: string): number {
+    return this.getSavedInventoryQuantity(articleNumber) + this.getAutoPfandSaved(articleNumber);
+  }
+
+  /** Automatischer Pfand insgesamt, gespeichert und neu */
+  getAutoPfandTotal(articleNumber: string): number {
+    return this.getAutoPfandSaved(articleNumber) + this.getAutoPfandSession(articleNumber);
+  }
+
+  isPfand(article: Article | null | undefined): boolean {
+    return isPfandArticle(article ?? undefined);
+  }
+
+  /** Pfand-Artikel, der beim Zählen dieses Artikels mitgezählt wird */
+  linkedPfand(article: Article | null | undefined): { article: Article; factor: number } | undefined {
+    const link = article ? this.pfandLinks.get(article.article_number) : undefined;
+    const pfand = link && this.articles.find(a => a.article_number === link.pfand);
+    return link && pfand ? { article: pfand, factor: link.factor } : undefined;
   }
 
   deleteSavedInventoryEntry(articleNumber: string): void {
