@@ -209,6 +209,35 @@
   }
 }
 
+// Mengeneingabe mit Bildschirmtastatur: ganz nach oben, Knöpfe direkt unter das Mengenfeld.
+// Hinweise und Summen stehen darunter, sie dürfen von der Tastatur verdeckt werden.
+@media (max-width: 600px), (pointer: coarse) {
+  .overlay:has(> .quantity-dialog) {
+    align-items: start;
+    padding-top: calc(0.5rem + env(safe-area-inset-top, 0px));
+  }
+
+  .quantity-dialog {
+    display: flex;
+    flex-direction: column;
+    padding: 1rem;
+
+    .article-note { margin-top: 0.5rem; }
+    .field-label { margin-top: 0.625rem; }
+    .stepper button, .stepper input { height: 52px; }
+
+    .dialog-actions {
+      order: 1;
+      margin-top: 0.75rem;
+    }
+
+    .hint:not(.problem), .sums {
+      order: 2;
+      margin-top: 0.75rem;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation-duration: 2.4s; }
 }
