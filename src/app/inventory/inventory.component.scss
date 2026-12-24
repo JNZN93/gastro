@@ -517,6 +517,13 @@ button {
   .hint { flex-basis: 100%; }
 }
 
+.saved-search {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+
+  .hint { margin-top: 0.5rem; }
+}
+
 .segmented {
   display: flex;
   border: 1px solid var(--line-strong);

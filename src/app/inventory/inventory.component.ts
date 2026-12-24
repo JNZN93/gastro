@@ -107,6 +107,11 @@ export class InventoryComponent implements OnInit, OnDestroy {
   autoPfandSessionLines: AutoPfandLine[] = [];
   autoPfandSavedLines: AutoPfandLine[] = [];
 
+  // Suche unter "Gespeichert". Leere Suche zeigt alles, aktualisiert über filterSavedEntries().
+  savedSearchTerm: string = '';
+  visibleSavedEntries: InventoryEntry[] = [];
+  visibleAutoPfandSavedLines: AutoPfandLine[] = [];
+
   // Modal properties
   showQuantityModal: boolean = false;
   selectedArticle: Article | null = null;
@@ -323,6 +328,7 @@ export class InventoryComponent implements OnInit, OnDestroy {
     this.autoPfandSaved = computeAutoPfand(this.pfandLinks, this.savedQuantities);
     this.autoPfandSessionLines = this.toAutoPfandLines(this.autoPfandSession);
     this.autoPfandSavedLines = this.toAutoPfandLines(this.autoPfandSaved);
+    this.filterSavedEntries();
 
     let saved = 0;
     let unsaved = 0;
@@ -339,6 +345,30 @@ export class InventoryComponent implements OnInit, OnDestroy {
     if (this.onlyUncounted) {
       this.filterArticles();
     }
+  }
+
+  /** Sucht wie die Artikelliste: Alle Begriffe müssen in Name, Nummer oder EAN vorkommen */
+  filterSavedEntries(): void {
+    const terms = this.savedSearchTerm.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (terms.length === 0) {
+      this.visibleSavedEntries = this.savedInventoryEntries;
+      this.visibleAutoPfandSavedLines = this.autoPfandSavedLines;
+      return;
+    }
+    const articlesByNumber = new Map(this.articles.map(a => [a.article_number, a]));
+    const matches = (entry: InventoryEntry) => {
+      const article = articlesByNumber.get(entry.article_number);
+      const fields = [entry.article_number, entry.article_text, article?.ean, ...(article?.eans ?? [])]
+        .map(field => (field ?? '').toLowerCase());
+      return terms.every(term => fields.some(field => field.includes(term)));
+    };
+    this.visibleSavedEntries = this.savedInventoryEntries.filter(matches);
+    this.visibleAutoPfandSavedLines = this.autoPfandSavedLines.filter(matches);
+  }
+
+  clearSavedSearch(): void {
+    this.savedSearchTerm = '';
+    this.filterSavedEntries();
   }
 
   private matchesFilters(article: Article): boolean {

@@ -175,8 +175,28 @@
         </p>
       </div>
 
-      <ul class="entries" *ngIf="savedInventoryEntries.length > 0">
-        <li *ngFor="let entry of savedInventoryEntries; trackBy: trackByEntry">
+      <div class="saved-search" *ngIf="savedInventoryEntries.length > 0">
+        <div class="search">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input
+            type="search"
+            [(ngModel)]="savedSearchTerm"
+            (ngModelChange)="filterSavedEntries()"
+            aria-label="Gespeicherte Artikel suchen"
+            placeholder="Name, Nummer oder EAN"
+            autocomplete="off"
+            enterkeyhint="search">
+          <button type="button" class="search-clear" *ngIf="savedSearchTerm" (click)="clearSavedSearch()" aria-label="Suche in gespeicherten Artikeln leeren">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        </div>
+        <p class="hint" role="status" *ngIf="savedSearchTerm.trim()">
+          {{ formatCount(visibleSavedEntries.length) }} von {{ formatCount(savedInventoryEntries.length) }} gespeicherten Artikeln
+        </p>
+      </div>
+
+      <ul class="entries" *ngIf="visibleSavedEntries.length > 0">
+        <li *ngFor="let entry of visibleSavedEntries; trackBy: trackByEntry">
           <span class="row-text">
             <span class="row-name">{{ entry.article_text }}</span>
             <span class="row-meta"><span>{{ entry.article_number }}</span></span>
@@ -187,11 +207,11 @@
           </button>
         </li>
       </ul>
-      <div class="auto-pfand" *ngIf="autoPfandSavedLines.length > 0">
+      <div class="auto-pfand" *ngIf="visibleAutoPfandSavedLines.length > 0">
         <h3>Pfand automatisch aus gespeicherten Artikeln</h3>
         <p class="hint">Kommt beim Export zur von Hand gezählten Menge dazu.</p>
         <ul class="entries">
-          <li *ngFor="let line of autoPfandSavedLines; trackBy: trackByEntry">
+          <li *ngFor="let line of visibleAutoPfandSavedLines; trackBy: trackByEntry">
             <span class="row-text">
               <span class="row-name">{{ line.article_text }}</span>
               <span class="row-meta"><span>{{ line.article_number }}</span></span>
@@ -200,7 +220,8 @@
           </li>
         </ul>
       </div>
-      <div class="panel-tools" *ngIf="savedInventoryEntries.length > 0">
+      <!-- Löscht immer alles, deshalb während einer Suche ausgeblendet -->
+      <div class="panel-tools" *ngIf="savedInventoryEntries.length > 0 && !savedSearchTerm.trim()">
         <button type="button" class="btn-text danger" (click)="clearAllSavedEntries()">Alle gespeicherten Mengen löschen</button>
       </div>
       <div class="note" *ngIf="isLoadingSavedData && savedInventoryEntries.length === 0" role="status">
