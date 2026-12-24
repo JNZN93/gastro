@@ -1,0 +1,24 @@
+<div class="calculator" role="group" aria-label="Rechner">
+  <div class="display" [class.error]="hasError" aria-live="polite">{{ display }}</div>
+  <div class="keys">
+    <button type="button" class="fn" (click)="clear()" aria-label="Alles löschen">C</button>
+    <button type="button" class="fn" (click)="backspace()" aria-label="Letztes Zeichen löschen">⌫</button>
+    <button type="button" class="op" (click)="pressOperator('/')" aria-label="Geteilt durch">÷</button>
+    <button type="button" class="op" (click)="pressOperator('*')" aria-label="Mal">×</button>
+    <button type="button" (click)="pressDigit('7')">7</button>
+    <button type="button" (click)="pressDigit('8')">8</button>
+    <button type="button" (click)="pressDigit('9')">9</button>
+    <button type="button" class="op" (click)="pressOperator('-')" aria-label="Minus">−</button>
+    <button type="button" (click)="pressDigit('4')">4</button>
+    <button type="button" (click)="pressDigit('5')">5</button>
+    <button type="button" (click)="pressDigit('6')">6</button>
+    <button type="button" class="op" (click)="pressOperator('+')" aria-label="Plus">+</button>
+    <button type="button" (click)="pressDigit('1')">1</button>
+    <button type="button" (click)="pressDigit('2')">2</button>
+    <button type="button" (click)="pressDigit('3')">3</button>
+    <button type="button" class="eq" (click)="calculate()" aria-label="Ist gleich">=</button>
+    <button type="button" class="zero" (click)="pressDigit('0')">0</button>
+    <button type="button" (click)="pressDigit('.')" aria-label="Komma">,</button>
+  </div>
+  <button type="button" class="apply" (click)="apply()" [disabled]="hasError">In Menge übernehmen</button>
+</div>

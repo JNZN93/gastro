@@ -9,6 +9,7 @@ import { ZXingScannerComponent, ZXingScannerModule } from '@zxing/ngx-scanner';
 import { BarcodeFormat } from '@zxing/browser';
 import { PfandLink, buildPfandLinks, computeAutoPfand, isPfandArticle } from './inventory-pfand';
 import { encodeWindows1252 } from '../utils/windows-1252.util';
+import { QuantityCalculatorComponent } from './quantity-calculator/quantity-calculator.component';
 
 interface Article {
   article_number: string;
@@ -48,7 +49,7 @@ const ARTICLES_PER_PAGE = 60;
 
 @Component({
   selector: 'app-inventory',
-  imports: [CommonModule, FormsModule, A11yModule, ZXingScannerModule],
+  imports: [CommonModule, FormsModule, A11yModule, ZXingScannerModule, QuantityCalculatorComponent],
   templateUrl: './inventory.component.html',
   styleUrls: ['./inventory.component.scss', './inventory-modal.scss'],
   animations: [
@@ -114,6 +115,7 @@ export class InventoryComponent implements OnInit, OnDestroy {
 
   // Modal properties
   showQuantityModal: boolean = false;
+  showCalculator: boolean = false;
   selectedArticle: Article | null = null;
   quantityInput: number = 1;
   showConfirmClearModal: boolean = false;
@@ -986,6 +988,7 @@ export class InventoryComponent implements OnInit, OnDestroy {
     this.focusBeforeQuantityModal = document.activeElement as HTMLElement | null;
     this.selectedArticle = article;
     this.quantityInput = null as any; // Leeres Inputfeld
+    this.showCalculator = false;
     this.showQuantityModal = true;
     
     // Fokus auf Inputfeld nach kurzer Verzögerung
@@ -1011,6 +1014,14 @@ export class InventoryComponent implements OnInit, OnDestroy {
       this.articles.find(article => article.article_number === entry.article_number)
         ?? { article_number: entry.article_number, article_text: entry.article_text || '', category: '' }
     );
+  }
+
+  toggleCalculator(): void {
+    this.showCalculator = !this.showCalculator;
+    if (this.showCalculator) {
+      // iOS lässt das Mengenfeld sonst fokussiert, die Bildschirmtastatur würde den Rechner verdecken
+      document.getElementById('quantityInput')?.blur();
+    }
   }
 
   stepQuantity(delta: number): void {

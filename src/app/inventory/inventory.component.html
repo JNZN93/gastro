@@ -287,7 +287,12 @@
       </p>
       <p class="article-note" *ngIf="selectedArticle.article_notes">{{ selectedArticle.article_notes }}</p>
 
-      <label class="field-label" for="quantityInput">Menge</label>
+      <div class="quantity-label">
+        <label class="field-label" for="quantityInput">Menge</label>
+        <button type="button" class="calculator-toggle" (click)="toggleCalculator()" [attr.aria-expanded]="showCalculator">
+          <i class="bi bi-calculator" aria-hidden="true"></i>Rechner
+        </button>
+      </div>
       <div class="stepper">
         <button type="button" (click)="stepQuantity(-1)" aria-label="Eins weniger"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
         <input
@@ -306,6 +311,8 @@
       <ng-template #quantityInfo>
         <p class="hint" id="quantityHint">Eine negative Zahl zieht von dieser Zählung ab.</p>
       </ng-template>
+
+      <app-quantity-calculator *ngIf="showCalculator" (applied)="quantityInput = $event"></app-quantity-calculator>
 
       <p class="hint pfand-hint" *ngIf="linkedPfand(selectedArticle) as pfand">
         <i class="bi bi-recycle" aria-hidden="true"></i>

@@ -1,0 +1,81 @@
+// Aufbau wie der Rechner der Kommissionierung, Farben aus inventory.component.scss
+
+:host {
+  display: block;
+  margin: 0.5rem 0;
+}
+
+.calculator {
+  padding: 0.5rem;
+  border-radius: 12px;
+  background: #f1f5f9;
+}
+
+.display {
+  min-height: 40px;
+  padding: 0.4rem 0.55rem;
+  margin-bottom: 0.4rem;
+  border-radius: 10px;
+  background: var(--surface);
+  text-align: right;
+  font-size: 1.1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-x: auto;
+  white-space: nowrap;
+
+  &.error { color: var(--danger); }
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
+button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation; // kein Doppeltipp-Zoom
+
+  &:active { background: var(--unsaved-tint); }
+
+  &:focus-visible {
+    outline: 2px solid var(--unsaved);
+    outline-offset: 2px;
+  }
+
+  &.fn {
+    background: var(--line);
+    color: var(--ink-soft);
+  }
+
+  &.op {
+    background: var(--unsaved-tint);
+    color: var(--unsaved);
+  }
+
+  &.eq, &.apply {
+    background: var(--unsaved);
+    color: #fff;
+  }
+
+  &.zero { grid-column: span 2; }
+
+  &.apply {
+    width: 100%;
+    margin-top: 0.4rem;
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+}
