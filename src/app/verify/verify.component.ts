@@ -32,12 +32,9 @@ export class VerifyComponent implements OnInit {
   verify() {
     const params = new URLSearchParams(this.url);
     const token = params.get("token");
-    console.log(this.pin);
-    
 
     this.authService.verifyPin(this.pin, token).subscribe({
       next: (response) => {
-        console.log(response);
         localStorage.setItem('token', response.token);
         this.router.navigate(['']);
       },

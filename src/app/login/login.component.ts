@@ -29,11 +29,9 @@ export class LoginComponent {
 
   onSubmit() {
     if (this.loginForm.valid) {
-      console.log(this.loginForm.value);
       this.authService.login(this.loginForm.value).subscribe({
         next: (response) => {
           localStorage.setItem("token", response.token);
-          console.log('Login erfolgreich:', response);
           
           // Benutzerrolle im GlobalService setzen (wird automatisch in localStorage gespeichert)
           this.globalService.setUserRole(response.role);

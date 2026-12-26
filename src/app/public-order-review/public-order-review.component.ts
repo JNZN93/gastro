@@ -1205,7 +1205,7 @@ export class PublicOrderReviewComponent implements OnInit {
       stored.timestamp = new Date().toISOString();
 
       localStorage.setItem(storageKey, JSON.stringify(stored));
-      console.log('💾 Kompakte Bestellung gespeichert (Review):', stored);
+      console.log('💾 Kompakte Bestellung gespeichert (Review)');
     } catch (error) {
       console.error('❌ Fehler beim Speichern in localStorage:', error);
     }
@@ -1516,7 +1516,7 @@ export class PublicOrderReviewComponent implements OnInit {
 
     // 🔍 PAYLOAD LOGGING - Bestellung wird abgesendet
     console.log('🚀 [REVIEW] Bestellung wird abgesendet:');
-    console.log('📋 [REVIEW] Vollständiges Order-Payload:', JSON.stringify(completeOrder, null, 2));
+    console.log('📋 [REVIEW] Order-Payload:', JSON.stringify({ orderData: completeOrder.orderData, orderItems: completeOrder.orderItems }, null, 2));
     console.log('💰 [REVIEW] Gesamtpreis:', this.total);
     console.log('📦 [REVIEW] Anzahl Artikel:', this.items.length);
     console.log('👤 [REVIEW] Kunde:', completeOrder.orderData.customer_number);
