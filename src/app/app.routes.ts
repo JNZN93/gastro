@@ -52,6 +52,11 @@ export const routes: Routes = [
     { path: 'customer-orders', component: CustomerOrdersComponent, canActivate: [AuthGuard] },
     { path: 'order-overview', component: OrderOverviewComponent, canActivate: [AuthGuard] },
     { path: 'user-management', component: UserManagementComponent, canActivate: [AdminAuthGuard] },
+    {
+        path: 'zwei-faktor',
+        loadComponent: () => import('./two-factor/two-factor-settings.component').then(m => m.TwoFactorSettingsComponent),
+        canActivate: [AdminAuthGuard]
+    },
     { path: 'route-planning', component: RoutePlanningComponent, canActivate: [AuthGuard] },
     { path: 'reports', component: ReportsComponent, canActivate: [AdminAuthGuard] },
     { path: 'offers', component: OffersComponent, canActivate: [AdminAuthGuard] },

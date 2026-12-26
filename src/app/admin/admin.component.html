@@ -162,6 +162,13 @@
         <span>User Management</span>
       </button>
 
+      <button type="button" class="action-card action-two-factor" routerLink="/zwei-faktor" *ngIf="isAdmin()">
+        <div class="action-icon">
+          <mat-icon>verified_user</mat-icon>
+        </div>
+        <span>Zwei-Faktor-Anmeldung</span>
+      </button>
+
       <button type="button" class="action-card action-tracking" routerLink="/device-tracking" *ngIf="isAdmin()">
         <div class="action-icon">
           <mat-icon>location_on</mat-icon>

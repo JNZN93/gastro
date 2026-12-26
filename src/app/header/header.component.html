@@ -118,9 +118,15 @@
         <div [class.hidden]="!isLoginMode" class="form-container">
             <div class="form-header">
                 <h2>Willkommen zurück</h2>
-                <p>Melden Sie sich mit Ihren Zugangsdaten an</p>
+                <p>{{ challengeToken ? 'Noch der Code von Ihrem Handy' : 'Melden Sie sich mit Ihren Zugangsdaten an' }}</p>
             </div>
 
+            @if (challengeToken) {
+            <app-two-factor-login
+                [challengeToken]="challengeToken"
+                (completed)="finishLogin($event)"
+                (cancelled)="cancelTwoFactor($event)" />
+            } @else {
             <form [formGroup]="loginForm" (ngSubmit)="handleLogin()" class="form">
                 <div class="input-group">
                     <input type="email" formControlName="email" placeholder=" " required>
@@ -150,6 +156,7 @@
             <div class="switch-mode">
                 <p>Noch kein Konto? <a (click)="toggleMode()">Jetzt registrieren</a></p>
             </div>
+            }
         </div>
 
         <!-- Registration Form -->

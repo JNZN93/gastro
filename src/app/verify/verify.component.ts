@@ -40,7 +40,7 @@ export class VerifyComponent implements OnInit {
       },
       error: (error) => {
         console.error(error);
-        alert('PIN ungültig!');
+        alert(error?.status === 429 ? error.error.error : 'PIN ungültig!');
       },
     });
   }
