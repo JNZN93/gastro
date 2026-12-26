@@ -291,15 +291,8 @@ export class CustomerOrderPublicComponent implements OnInit {
   ngOnInit() {
     this.route.params.subscribe(params => {
       this.token = params['token'];
-      console.log('🔍 [PUBLIC-ORDER] Token aus URL extrahiert:', this.token);
       
-      // Zeige Token in der Konsole für Debugging
-      if (this.token) {
-        console.log('🔍 [PUBLIC-ORDER] Token Länge:', this.token.length);
-        console.log('🔍 [PUBLIC-ORDER] Token (erste 20 Zeichen):', this.token.substring(0, 20) + '...');
-        console.log('🔍 [PUBLIC-ORDER] Vollständige URL:', window.location.href);
-        console.log('🔍 [PUBLIC-ORDER] URL Parameter:', params);
-      } else {
+      if (!this.token) {
         console.error('❌ [PUBLIC-ORDER] Kein Token in der URL gefunden');
         console.error('❌ [PUBLIC-ORDER] Alle URL Parameter:', params);
       }
@@ -336,7 +329,7 @@ export class CustomerOrderPublicComponent implements OnInit {
           const orderData = JSON.parse(storedData);
           // Prüfe ob der Token übereinstimmt
           if (orderData.token === this.token) {
-            console.log('📱 [PUBLIC-ORDER] Passende Bestellung in localStorage gefunden:', orderData);
+            console.log('📱 [PUBLIC-ORDER] Passende Bestellung in localStorage gefunden');
             return orderData;
           }
         }
@@ -379,7 +372,7 @@ export class CustomerOrderPublicComponent implements OnInit {
 
   // Neue Methode zum Wiederherstellen aus localStorage
   private restoreFromLocalStorage(localStorageData: any) {
-    console.log('🔄 [PUBLIC-ORDER] Stelle Bestellung aus localStorage wieder her:', localStorageData);
+    console.log('🔄 [PUBLIC-ORDER] Stelle Bestellung aus localStorage wieder her');
     
     // Setze die Kundennummer
     this.customerNumber = localStorageData.customerNumber;
@@ -465,7 +458,7 @@ export class CustomerOrderPublicComponent implements OnInit {
       stored.timestamp = new Date().toISOString();
 
       localStorage.setItem(this.localStorageKey, JSON.stringify(stored));
-      console.log('💾 [PUBLIC-ORDER] Kompakte Bestellung gespeichert:', stored);
+      console.log('💾 [PUBLIC-ORDER] Kompakte Bestellung gespeichert');
     } catch (error) {
       console.error('❌ [PUBLIC-ORDER] Fehler beim Speichern in localStorage:', error);
     }
@@ -481,7 +474,7 @@ export class CustomerOrderPublicComponent implements OnInit {
         
         // Prüfe ob der gespeicherte Daten für den aktuellen Kunden sind
         if (orderData.customerNumber === this.customerNumber) {
-          console.log('📱 [PUBLIC-ORDER] Gespeicherte Bestellung aus localStorage geladen:', orderData);
+          console.log('📱 [PUBLIC-ORDER] Gespeicherte Bestellung aus localStorage geladen');
           
           // Unterstütze Altformat (articles: []) und neues Format (items: {})
           const storedEntries: any[] = Array.isArray(orderData.articles)
@@ -595,12 +588,8 @@ export class CustomerOrderPublicComponent implements OnInit {
     }
     
           console.log('🔍 [PUBLIC-ORDER] Starte Token-Dekodierung...');
-      console.log('🔍 [PUBLIC-ORDER] Aktuelle URL:', window.location.href);
-      console.log('🔍 [PUBLIC-ORDER] Token aus URL:', this.token);
       
-      console.log('🔍 [PUBLIC-ORDER] Sende Token an API:', this.token);
       console.log('🔍 [PUBLIC-ORDER] API URL:', `${environment.apiUrl}/api/auth/decode-customer-token`);
-      console.log('🔍 [PUBLIC-ORDER] Request Body:', { token: this.token });
 
     this.http.post(`${environment.apiUrl}/api/auth/decode-customer-token`, {
       token: this.token
@@ -1209,7 +1198,7 @@ export class CustomerOrderPublicComponent implements OnInit {
     // Der QR-Token belegt die Kundennummer; das Backend liest sie daraus
     const requestBody = { token: this.token, customerNumber: this.customerNumber };
     
-    console.log('🔍 [PUBLIC-ORDER] Lade Daten von:', apiUrl, 'mit Body:', requestBody);
+    console.log('🔍 [PUBLIC-ORDER] Lade Daten von:', apiUrl);
     
     this.http.post(apiUrl, requestBody).subscribe({
         next: (data: any) => {
@@ -1405,7 +1394,7 @@ export class CustomerOrderPublicComponent implements OnInit {
 
     // 🔍 PAYLOAD LOGGING - Bestellung wird abgesendet
     console.log('🚀 [PUBLIC-ORDER] Bestellung wird abgesendet:');
-    console.log('📋 [PUBLIC-ORDER] Vollständiges Order-Payload:', JSON.stringify(completeOrder, null, 2));
+    console.log('📋 [PUBLIC-ORDER] Order-Payload:', JSON.stringify({ orderData: completeOrder.orderData, orderItems: completeOrder.orderItems }, null, 2));
     console.log('💰 [PUBLIC-ORDER] Gesamtpreis:', completeOrder.orderData.total_price);
     console.log('📦 [PUBLIC-ORDER] Anzahl Artikel:', completeOrder.orderItems.length);
     console.log('👤 [PUBLIC-ORDER] Kunde:', completeOrder.orderData.customer_number);

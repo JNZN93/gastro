@@ -55,7 +55,6 @@ export class GuestLinkComponent implements OnInit {
     
     this.authService.generateLink(this.name, this.role).subscribe({
       next: (response) => {
-        console.log(response.link);
         this.newLink = response.link;
         this.newPin = response.pin;
       },

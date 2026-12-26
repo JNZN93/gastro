@@ -46,7 +46,6 @@ export class RegistrationComponent {
 
     this.isSubmitted = true;
     if (this.registerForm.valid) {
-      console.log(this.registerForm.value);
       this.authService.register(this.registerForm.value).subscribe({
         next: (response) => {
           this.showEmailCheckDialog();

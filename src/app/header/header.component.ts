@@ -140,7 +140,6 @@ export class HeaderComponent implements OnInit, OnDestroy {
       this.authService.login(this.loginForm.value).subscribe({
         next: (response) => {
           localStorage.setItem("token", response.token);
-          console.log('Login erfolgreich:', response);
           
           // Benutzerrolle und Name im GlobalService setzen
           this.globalService.setUserRole(response.role);
