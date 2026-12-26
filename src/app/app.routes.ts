@@ -51,7 +51,6 @@ export const routes: Routes = [
     { path: 'label-management', component: LabelManagementComponent, canActivate: [AuthGuard] },
     { path: 'customer-orders', component: CustomerOrdersComponent, canActivate: [AuthGuard] },
     { path: 'order-overview', component: OrderOverviewComponent, canActivate: [AuthGuard] },
-    { path: 'orgamax-sync', loadComponent: () => import('./orgamax-sync/orgamax-sync.component').then(m => m.OrgamaxSyncComponent), canActivate: [AdminAuthGuard] },
     { path: 'user-management', component: UserManagementComponent, canActivate: [AdminAuthGuard] },
     { path: 'route-planning', component: RoutePlanningComponent, canActivate: [AuthGuard] },
     { path: 'reports', component: ReportsComponent, canActivate: [AdminAuthGuard] },

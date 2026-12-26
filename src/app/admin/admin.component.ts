@@ -14,7 +14,6 @@ import { AuthService } from '../authentication.service';
 import { UploadLoadingComponent } from "../upload-loading/upload-loading.component";
 import { GlobalService } from '../global.service';
 import { ArtikelDataService } from '../artikel-data.service';
-import { OrgamaxSyncService } from '../orgamax-sync/orgamax-sync.service';
 import { environment } from '../../environments/environment';
 
 @Component({
@@ -50,7 +49,6 @@ export class AdminComponent implements OnInit, OnDestroy {
   uploadStatusMessage: string = 'Import wird vorbereitet...';
   private uploadPollInterval: ReturnType<typeof setInterval> | null = null;
   searchTerm: string = '';
-  orgamaxApprovalNeeded = false;
   
   // Properties für ausgewählte Dateien
   selectedCustomerFile: string = '';
@@ -72,8 +70,7 @@ export class AdminComponent implements OnInit, OnDestroy {
     private http: HttpClient,
     private authService: AuthService,
     public globalService: GlobalService,
-    private artikelService: ArtikelDataService,
-    private orgamaxSync: OrgamaxSyncService
+    private artikelService: ArtikelDataService
   ) { }
 
   ngOnInit(): void {
@@ -276,13 +273,6 @@ export class AdminComponent implements OnInit, OnDestroy {
     return `Zuletzt bearbeitet von ${who}`;
   }
 
-  private checkOrgamaxApproval(): void {
-    this.orgamaxSync.getStatus().subscribe({
-      next: (status) => (this.orgamaxApprovalNeeded = status.pendingRunId !== null),
-      error: () => { /* Der Hinweis ist nur eine Zusatzinfo. */ },
-    });
-  }
-
   checkUserRole() {
     this.authService.checkToken(localStorage.getItem('token')).subscribe({
       next: (response) => {
@@ -295,7 +285,6 @@ export class AdminComponent implements OnInit, OnDestroy {
         this.globalService.setUserName(response.user.name || response.user.email || 'Benutzer');
         this.globalService.setUserId(response.user.id != null ? Number(response.user.id) : null);
         this.globalService.setUserLoggedIn(true);
-        if (response.user.role === 'admin') this.checkOrgamaxApproval();
       },
       error: (error) => {
         console.error(error);
@@ -661,15 +650,6 @@ formatDate(dateString: string): string {
               ? `Artikeldaten erfolgreich importiert.\n\nNeu: ${stats.newProducts}\nAktualisiert: ${stats.updatedProducts}\nUnverändert: ${stats.unchangedProducts}\nDeaktiviert: ${stats.deactivatedProducts}\nFehler: ${stats.errors}`
               : 'Artikeldaten erfolgreich importiert.';
             this.stopArticlesUpload(message, true);
-          }
-
-          if (status.status === 'needs_approval') {
-            this.stopArticlesUpload(`${status.error}\n\nBitte unter „orgaMAX-Abgleich“ prüfen und freigeben oder verwerfen.`);
-            this.router.navigate(['/orgamax-sync']);
-          }
-
-          if (status.status === 'rejected') {
-            this.stopArticlesUpload(status.error || 'Der Import wurde verworfen.');
           }
 
           if (status.status === 'failed') {
