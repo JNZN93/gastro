@@ -1,0 +1,184 @@
+<div class="two-factor-page">
+  <button type="button" class="back-button" (click)="goBack()">
+    <mat-icon>arrow_back</mat-icon>
+    Zurück zum Admin
+  </button>
+
+  <h1>Zwei-Faktor-Anmeldung</h1>
+  <p class="intro">
+    Beim Anmelden fragen wir zusätzlich zum Passwort nach einem Code von Ihrem Handy.
+    Wer nur Ihr Passwort kennt, kommt dann nicht in Ihr Konto.
+  </p>
+
+  @if (notice) {
+    <p class="notice" role="status">{{ notice }}</p>
+  }
+  @if (status?.suspended) {
+    <p class="notice warning" role="status">
+      <mat-icon>warning</mat-icon>
+      Die Code-Abfrage ist zurzeit für alle ausgesetzt. Zum Anmelden reicht das Passwort.
+    </p>
+  }
+
+  <section class="card">
+    @if (loadError) {
+      <p class="error" role="alert">{{ loadError }}</p>
+      <button type="button" class="secondary" (click)="load()">Erneut versuchen</button>
+    } @else if (!status) {
+      <p class="muted">Wird geladen...</p>
+    } @else {
+      @switch (step) {
+        @case ('overview') {
+          @if (status.enabled) {
+            <div class="state">
+              <mat-icon class="on">verified_user</mat-icon>
+              <div>
+                <h2>Eingeschaltet</h2>
+                <p class="muted">Seit {{ status.enabledAt | date: 'dd.MM.yyyy' }}. Noch {{ status.recoveryCodesLeft }} von 10 Ersatzcodes übrig.</p>
+              </div>
+            </div>
+            @if (status.recoveryCodesLeft <= 3) {
+              <p class="notice warning">
+                <mat-icon>warning</mat-icon>
+                Es sind nur noch wenige Ersatzcodes übrig. Erstellen Sie am besten gleich neue.
+              </p>
+            }
+            <div class="actions">
+              <button type="button" class="secondary" (click)="go('renew')">Neue Ersatzcodes erstellen</button>
+              <button type="button" class="secondary" (click)="go('new-phone')">Neues Handy einrichten</button>
+              <button type="button" class="secondary danger" (click)="go('disable')">Ausschalten</button>
+            </div>
+          } @else {
+            <div class="state">
+              <mat-icon>shield</mat-icon>
+              <div>
+                <h2>Noch nicht eingerichtet</h2>
+                <p class="muted">Dauert etwa zwei Minuten.</p>
+              </div>
+            </div>
+            <ol class="steps">
+              <li>Authenticator-App auf dem Handy öffnen, zum Beispiel Google Authenticator, Microsoft Authenticator oder Apple Passwörter.</li>
+              <li>QR-Code scannen und den angezeigten Code eingeben.</li>
+              <li>Ersatzcodes ausdrucken oder speichern, falls das Handy einmal weg ist.</li>
+            </ol>
+            @if (status.available) {
+              <button type="button" class="primary" (click)="go('password')">Jetzt einrichten</button>
+            } @else {
+              <p class="muted">Die Einrichtung ist auf dem Server noch nicht freigeschaltet.</p>
+            }
+          }
+        }
+
+        @case ('password') {
+          <h2>Passwort bestätigen</h2>
+          <form class="password-form" (ngSubmit)="startSetup()">
+            <label for="two-factor-password">Ihr Passwort</label>
+            <input id="two-factor-password" name="password" type="password" autocomplete="current-password" [(ngModel)]="password">
+            @if (error) {
+              <p class="error" role="alert">{{ error }}</p>
+            }
+            <div class="actions">
+              <button type="submit" class="primary" [disabled]="!password || busy">Weiter</button>
+              <button type="button" class="secondary" (click)="go('overview')">Abbrechen</button>
+            </div>
+          </form>
+        }
+
+        @case ('scan') {
+          <h2>QR-Code mit der App scannen</h2>
+          <div class="scan">
+            <div class="qr">
+              <img [src]="qrImage" alt="QR-Code für die Authenticator-App" width="220" height="220">
+              <a class="same-device" [href]="otpauthUri">App ist auf diesem Handy? Hier öffnen</a>
+              <details>
+                <summary>Scannen geht nicht?</summary>
+                <p class="muted">Diesen Schlüssel in der App von Hand eingeben:</p>
+                <code>{{ readableSecret }}</code>
+              </details>
+            </div>
+            <div class="scan-code">
+              <p>Die App zeigt danach einen Code für Gastro Depot Worms. Geben Sie ihn hier ein.</p>
+              <app-two-factor-code-form
+                submitLabel="Einschalten"
+                [focusOnOpen]="false"
+                [busy]="busy"
+                [error]="error"
+                (codeSubmitted)="confirmSetup($event)"
+                (cancelled)="go('overview')" />
+            </div>
+          </div>
+        }
+
+        @case ('codes') {
+          <h2>Ersatzcodes sichern</h2>
+          <p>Damit kommen Sie rein, wenn das Handy weg ist. Jeder Code gilt einmal. Wir zeigen sie nur jetzt an.</p>
+          <ul class="codes">
+            @for (code of recoveryCodes; track code) {
+              <li>{{ code }}</li>
+            }
+          </ul>
+          <div class="actions">
+            <button type="button" class="secondary" (click)="printCodes()">Drucken</button>
+            <button type="button" class="secondary" (click)="copyCodes()">{{ copied ? 'Kopiert' : 'Kopieren' }}</button>
+          </div>
+          @if (error) {
+            <p class="error" role="alert">{{ error }}</p>
+          }
+          <label class="saved">
+            <input type="checkbox" name="saved" [(ngModel)]="codesSaved">
+            Ich habe die Codes ausgedruckt oder gespeichert.
+          </label>
+          <button type="button" class="primary" [disabled]="!codesSaved" (click)="finish()">Fertig</button>
+        }
+
+        @case ('renew') {
+          <h2>Neue Ersatzcodes erstellen</h2>
+          <p>Die bisherigen Ersatzcodes gelten danach nicht mehr.</p>
+          <div class="narrow">
+            <app-two-factor-code-form
+              submitLabel="Neue Codes erstellen"
+              [busy]="busy"
+              [error]="error"
+              (codeSubmitted)="renewCodes($event)"
+              (cancelled)="go('overview')" />
+          </div>
+        }
+
+        @default {
+          <h2>{{ step === 'new-phone' ? 'Neues Handy einrichten' : 'Ausschalten' }}</h2>
+          <p>
+            @if (step === 'new-phone') {
+              Zuerst entfernen wir das alte Handy, danach richten Sie das neue ein.
+            } @else {
+              Danach reicht zum Anmelden wieder das Passwort.
+            }
+            Alle anderen Geräte werden abgemeldet.
+          </p>
+          <div class="narrow">
+            @if (status.suspended) {
+              <form class="password-form" (ngSubmit)="disable({ password })">
+                <label for="two-factor-password">Ihr Passwort</label>
+                <input id="two-factor-password" name="password" type="password" autocomplete="current-password" [(ngModel)]="password">
+                @if (error) {
+                  <p class="error" role="alert">{{ error }}</p>
+                }
+                <div class="actions">
+                  <button type="submit" class="primary" [disabled]="!password || busy">Weiter</button>
+                  <button type="button" class="secondary" (click)="go('overview')">Abbrechen</button>
+                </div>
+              </form>
+            } @else {
+              <app-two-factor-code-form
+                [allowRecovery]="true"
+                [submitLabel]="step === 'new-phone' ? 'Altes Handy entfernen' : 'Ausschalten'"
+                [busy]="busy"
+                [error]="error"
+                (codeSubmitted)="disable({ code: $event })"
+                (cancelled)="go('overview')" />
+            }
+          </div>
+        }
+      }
+    }
+  </section>
+</div>

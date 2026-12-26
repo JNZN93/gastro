@@ -1,0 +1,35 @@
+<form class="code-form" (ngSubmit)="submit()">
+  <label for="two-factor-code">{{ useRecovery ? 'Ersatzcode' : '6-stelliger Code aus der App' }}</label>
+  <input
+    #field
+    id="two-factor-code"
+    name="code"
+    type="text"
+    class="code-input"
+    [class.recovery]="useRecovery"
+    [(ngModel)]="code"
+    [attr.inputmode]="useRecovery ? 'text' : 'numeric'"
+    maxlength="12"
+    [attr.aria-invalid]="!!error"
+    [placeholder]="useRecovery ? 'XXXX-XXXX' : '000000'"
+    autocomplete="one-time-code"
+    autocapitalize="characters"
+    spellcheck="false">
+
+  @if (error) {
+    <p class="code-error" role="alert">{{ error }}</p>
+  }
+
+  <button type="submit" class="code-submit" [disabled]="!complete || busy">
+    {{ busy ? 'Wird geprüft...' : submitLabel }}
+  </button>
+
+  <div class="code-links">
+    @if (allowRecovery) {
+      <button type="button" (click)="toggleRecovery()">
+        {{ useRecovery ? 'Code aus der App eingeben' : 'Handy nicht da? Ersatzcode benutzen' }}
+      </button>
+    }
+    <button type="button" (click)="cancelled.emit()">{{ cancelLabel }}</button>
+  </div>
+</form>

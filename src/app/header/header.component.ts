@@ -14,11 +14,13 @@ import { environment } from '../../environments/environment';
 import { WebPushService } from '../pwa/web-push.service';
 import { clearStoredRole, readStoredRole } from '../pwa/session-role';
 import { MatIconModule } from '@angular/material/icon';
+import { TwoFactorLoginComponent } from '../two-factor/two-factor-login.component';
+import { loginErrorMessage } from '../two-factor/two-factor.service';
 import { isStaffNavItemActive, StaffNavGroup, StaffNavItem, staffNavGroupsFor } from '../navigation/staff-nav';
 
 @Component({
   selector: 'app-header',
-  imports: [RouterModule, FormsModule, ReactiveFormsModule, CommonModule, WarenkorbComponent, MatIconModule],
+  imports: [RouterModule, FormsModule, ReactiveFormsModule, CommonModule, WarenkorbComponent, MatIconModule, TwoFactorLoginComponent],
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss'
 })
@@ -33,6 +35,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
   private navGroupsCache: { role: string; groups: StaffNavGroup[] } = { role: '', groups: [] };
   isLoginMode = true;
   errorMessage: string | null = null;
+  /** Gesetzt, wenn das Passwort stimmt und noch der Code aus der App fehlt. */
+  challengeToken: string | null = null;
   showDevBadge = false;
   devBadgeLabel = 'DEV';
   devBadgeTitle = 'DEV — lokales Backend';
@@ -122,6 +126,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
   closeLoginModal() {
     this.showLoginModal = false;
     this.isLoginMode = true;
+    this.challengeToken = null;
     this.errorMessage = null;
     this.loginForm.reset();
     this.registerForm.reset();
@@ -139,25 +144,45 @@ export class HeaderComponent implements OnInit, OnDestroy {
     if (this.loginForm.valid) {
       this.authService.login(this.loginForm.value).subscribe({
         next: (response) => {
-          localStorage.setItem("token", response.token);
-          
-          // Benutzerrolle und Name im GlobalService setzen
-          this.globalService.setUserRole(response.role);
-          this.globalService.setUserName(response.name || response.email || 'Benutzer');
-          this.globalService.setUserLoggedIn(true);
-          
-          // selectedCustomer bei Login löschen
-          this.globalService.clearSelectedCustomer();
-          
-          // Modal schließen und Seite neu laden
-          this.closeLoginModal();
-          window.location.reload();
+          this.errorMessage = null;
+          if (response.twoFactorRequired) {
+            this.challengeToken = response.challengeToken;
+            return;
+          }
+          this.finishLogin(response);
         },
         error: (error) => {
           console.error('Login fehlgeschlagen:', error);
-          this.errorMessage = 'Ungültige E-Mail oder Passwort';
+          this.errorMessage = loginErrorMessage(error);
         }
       });
+    }
+  }
+
+  /** Zurück zum Passwort-Schritt, z. B. wenn die Anmeldung abgelaufen ist. */
+  cancelTwoFactor(message: string | null) {
+    this.challengeToken = null;
+    this.errorMessage = message;
+    this.loginForm.get('password')?.reset('');
+  }
+
+  finishLogin(response: { token: string; role: string; name?: string; email?: string; usedRecoveryCode?: boolean }) {
+    localStorage.setItem("token", response.token);
+    
+    // Benutzerrolle und Name im GlobalService setzen
+    this.globalService.setUserRole(response.role);
+    this.globalService.setUserName(response.name || response.email || 'Benutzer');
+    this.globalService.setUserLoggedIn(true);
+    
+    // selectedCustomer bei Login löschen
+    this.globalService.clearSelectedCustomer();
+    
+    // Modal schließen und Seite neu laden
+    this.closeLoginModal();
+    if (response.role === 'admin' && response.usedRecoveryCode) {
+      window.location.assign('/zwei-faktor?ersatzcode=1');
+    } else {
+      window.location.reload();
     }
   }
 
