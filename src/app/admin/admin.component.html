@@ -162,14 +162,6 @@
         <span>User Management</span>
       </button>
 
-      <button type="button" class="action-card action-orgamax" routerLink="/orgamax-sync" *ngIf="isAdmin()">
-        <div class="action-icon">
-          <mat-icon>sync</mat-icon>
-        </div>
-        <span>orgaMAX-Abgleich</span>
-        <strong class="action-note" *ngIf="orgamaxApprovalNeeded">Freigabe nötig</strong>
-      </button>
-
       <button type="button" class="action-card action-tracking" routerLink="/device-tracking" *ngIf="isAdmin()">
         <div class="action-icon">
           <mat-icon>location_on</mat-icon>
