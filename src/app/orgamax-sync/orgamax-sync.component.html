@@ -1,0 +1,85 @@
+<div class="page">
+  <a class="back" routerLink="/admin"><mat-icon>arrow_back</mat-icon> Zurück</a>
+  <h1>orgaMAX-Abgleich</h1>
+
+  <p class="notice error" *ngIf="error" role="alert">{{ error }}</p>
+
+  <ng-container *ngIf="status as s">
+    <section class="card">
+      <h2>Automatischer Abgleich</h2>
+      <ng-container *ngIf="s.key as key; else noKey">
+        <p>
+          <strong>{{ key.live ? 'Eingeschaltet' : 'Probelauf' }}</strong> –
+          {{ key.live ? 'Änderungen aus orgaMAX werden übernommen.' : 'Unterschiede werden nur angezeigt, nichts wird geändert.' }}
+        </p>
+        <p class="muted">
+          Schlüssel endet auf {{ key.hint }}, erstellt {{ key.createdAt | date: 'dd.MM.yyyy' }}.
+          {{ key.lastUsedAt ? 'Zuletzt benutzt ' + (key.lastUsedAt | date: 'dd.MM.yyyy HH:mm') + ' Uhr.' : 'Noch nicht benutzt.' }}
+        </p>
+        <div class="actions">
+          <button type="button" class="primary" [disabled]="busy" (click)="setLive(!key.live)">
+            {{ key.live ? 'Zurück zum Probelauf' : 'Einschalten' }}
+          </button>
+          <button type="button" [disabled]="busy" (click)="createKey()">Neuer Schlüssel</button>
+          <button type="button" class="danger" [disabled]="busy" (click)="revokeKey()">Schlüssel sperren</button>
+        </div>
+      </ng-container>
+      <ng-template #noKey>
+        <p>Es gibt noch keinen Schlüssel. Das Abgleichprogramm braucht ihn, um Artikel zu senden.</p>
+        <button type="button" class="primary" [disabled]="busy" (click)="createKey()">Schlüssel erstellen</button>
+      </ng-template>
+      <div class="notice" *ngIf="newKey">
+        <p>Bitte jetzt kopieren. Der Schlüssel wird nur dieses eine Mal angezeigt.</p>
+        <code>{{ newKey }}</code>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Letzte Abgleiche</h2>
+      <p class="muted" *ngIf="!s.runs.length">Bisher keine.</p>
+      <article class="run" *ngFor="let run of s.runs">
+        <button type="button" class="run-head" (click)="toggle(run)" [attr.aria-expanded]="openRunId === run.id">
+          <span>{{ run.createdAt | date: 'dd.MM.yyyy HH:mm' }}</span>
+          <span>{{ run.source === 'automatic' ? 'Automatisch' : 'Hochgeladen' }}</span>
+          <span class="badge" [ngClass]="run.status">{{ statusLabel(run) }}</span>
+        </button>
+        <div class="run-body" *ngIf="openRunId === run.id">
+          <p *ngIf="run.message">{{ run.message }}</p>
+          <ng-container *ngIf="run.result as r">
+            <p>
+              {{ r.newProducts }} neu, {{ r.updatedProducts }} geändert, {{ r.unchangedProducts }} unverändert,
+              {{ r.missingProducts ?? 0 }} fehlen, {{ r.deactivatedProducts }} deaktiviert, {{ r.errors }} nicht lesbar
+            </p>
+            <p *ngIf="r.wouldHold?.length">Im Betrieb würde dieser Abgleich anhalten: {{ r.wouldHold?.join('. ') }}.</p>
+            <div class="actions" *ngIf="run.status === 'needs_approval'">
+              <button type="button" class="primary" [disabled]="busy" (click)="approve(run)">Übernehmen</button>
+              <button type="button" [disabled]="busy" (click)="reject(run)">Verwerfen</button>
+            </div>
+            <ng-container *ngIf="r.details as d">
+              <ng-container *ngTemplateOutlet="list; context: { title: 'Fehlende Artikel', items: d.missing, total: r.missingProducts }"></ng-container>
+              <ng-container *ngTemplateOutlet="list; context: { title: 'Geänderte Preise', items: d.priceChanges, total: r.priceChanges }"></ng-container>
+              <ng-container *ngTemplateOutlet="list; context: { title: 'Neue Artikel', items: d.created, total: r.newProducts }"></ng-container>
+              <ng-container *ngTemplateOutlet="list; context: { title: 'Nicht lesbar', items: d.unreadable, total: r.errors }"></ng-container>
+              <ng-container *ngTemplateOutlet="list; context: { title: 'EAN gehört schon zu einem anderen Artikel oder ist zu lang', items: d.eanConflicts, total: r.eanConflicts }"></ng-container>
+            </ng-container>
+          </ng-container>
+        </div>
+      </article>
+    </section>
+  </ng-container>
+</div>
+
+<ng-template #list let-title="title" let-items="items" let-total="total">
+  <details *ngIf="items?.length">
+    <summary>{{ title }} ({{ total }})</summary>
+    <ul>
+      <li *ngFor="let item of items">
+        <strong>{{ item.articleNumber || 'ohne Nummer' }}</strong> {{ item.text }} {{ item.reason }} {{ item.ean }}
+        <span *ngIf="item.to !== undefined">
+          {{ item.from === null ? '–' : (item.from | number: '1.2-2') }} € → {{ item.to === null ? '–' : (item.to | number: '1.2-2') }} €
+        </span>
+      </li>
+    </ul>
+    <p class="muted" *ngIf="total > items.length">Gezeigt werden die ersten {{ items.length }}.</p>
+  </details>
+</ng-template>
