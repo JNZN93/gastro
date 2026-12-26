@@ -1,24 +1,57 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build",
   "outputDirectory": "dist/gastro-kom/browser",
   "framework": null,
-  "headers": [
+  "routes": [
     {
-      "source": "/sw.js",
-      "headers": [
-        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
-        { "key": "Service-Worker-Allowed", "value": "/" }
-      ]
-    }
-  ],
-  "rewrites": [
-    {
-      "source": "/api/:path*",
-      "destination": "https://multi-mandant-ecommerce.onrender.com/api/:path*"
+      "src": "^/sw\\.js$",
+      "headers": {
+        "Cache-Control": "no-cache, no-store, must-revalidate",
+        "Service-Worker-Allowed": "/"
+      },
+      "continue": true
     },
     {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "src": "^/api$",
+      "dest": "https://multi-mandant-ecommerce.onrender.com/api",
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": {
+            "key": "x-gastro-geo-proxy-secret"
+          },
+          "args": "$GASTRO_GEO_PROXY_SECRET",
+          "env": [
+            "GASTRO_GEO_PROXY_SECRET"
+          ]
+        }
+      ]
+    },
+    {
+      "src": "^/api/(.*)$",
+      "dest": "https://multi-mandant-ecommerce.onrender.com/api/$1",
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": {
+            "key": "x-gastro-geo-proxy-secret"
+          },
+          "args": "$GASTRO_GEO_PROXY_SECRET",
+          "env": [
+            "GASTRO_GEO_PROXY_SECRET"
+          ]
+        }
+      ]
+    },
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/index.html"
     }
   ]
 }
