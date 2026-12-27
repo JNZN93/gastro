@@ -72,7 +72,32 @@ export class WarenkorbComponent implements OnInit, OnDestroy {
 
   @HostListener('window:resize')
   onResize(): void {
-    if (this.isVisible) this.toggleService.close();
+    // Nicht schließen: am Smartphone löst schon die Bildschirmtastatur ein resize aus
+    const panel = this.cartPanel?.nativeElement;
+    if (!this.isVisible || !panel) return;
+    this.positionPopover(panel);
+
+    // Das Popover ist jetzt evtl. niedriger: aktives Eingabefeld sichtbar halten
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.matches('input, textarea') && panel.contains(active)) {
+      active.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  /** Richtet das Popover am Warenkorb-Button aus und begrenzt es auf die sichtbare Höhe. */
+  private positionPopover(panel: HTMLElement) {
+    const anchor = this.toggleService.anchor;
+    const btn = anchor?.getBoundingClientRect();
+    const bar = anchor?.closest('header')?.getBoundingClientRect();
+    const top = Math.round((bar?.bottom ?? 62) + 8);
+    const width = panel.offsetWidth;
+    const anchorRight = btn ? window.innerWidth - btn.right - 2 : 16;
+    const right = Math.round(Math.min(Math.max(8, anchorRight), window.innerWidth - width - 8));
+
+    panel.style.top = `${top}px`;
+    panel.style.right = `${right}px`;
+    panel.style.maxHeight = `${Math.max(260, window.innerHeight - top - 12)}px`;
+    return { btn, top, right, width };
   }
 
   /**
@@ -89,18 +114,7 @@ export class WarenkorbComponent implements OnInit, OnDestroy {
     this.cartTimeline?.kill();
     panel.style.pointerEvents = '';
 
-    const anchor = this.toggleService.anchor;
-    const btn = anchor?.getBoundingClientRect();
-    const bar = anchor?.closest('header')?.getBoundingClientRect();
-    const top = Math.round((bar?.bottom ?? 62) + 8);
-    const width = panel.offsetWidth;
-    const anchorRight = btn ? window.innerWidth - btn.right - 2 : 16;
-    const right = Math.round(Math.min(Math.max(8, anchorRight), window.innerWidth - width - 8));
-
-    panel.style.top = `${top}px`;
-    panel.style.right = `${right}px`;
-    panel.style.maxHeight = `${Math.max(260, window.innerHeight - top - 12)}px`;
-
+    const { btn, top, right, width } = this.positionPopover(panel);
     const panelLeft = window.innerWidth - right - width;
     const originX = btn ? btn.left + btn.width / 2 - panelLeft : width - 20;
     const originY = btn ? btn.top + btn.height / 2 - top : -20;
