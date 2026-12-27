@@ -495,7 +495,7 @@
   }
 }
 
-.edit-btn, .reset-password-btn, .delete-btn {
+.edit-btn, .reset-password-btn, .reset-two-factor-btn, .delete-btn {
   display: flex;
   align-items: center;
   gap: 0.25rem;
@@ -546,6 +546,31 @@
   &:hover {
     box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
   }
+}
+
+.reset-two-factor-btn {
+  border: 1px solid #d1d5db;
+  background: #fff;
+  color: #374151;
+}
+
+.two-factor-badge {
+  display: inline-block;
+  margin-top: 0.25rem;
+  color: #92400e;
+  font-size: 0.7rem;
+  font-weight: 500;
+  white-space: nowrap;
+
+  &.on {
+    color: #047857;
+  }
+}
+
+.card-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
 }
 
 .delete-btn {
@@ -816,6 +841,10 @@
   color: #6b7280;
   line-height: 1.4;
   font-size: 0.875rem;
+}
+
+.two-factor-modal {
+  max-width: 380px;
 }
 
 // Delete User Modal
@@ -1157,6 +1186,7 @@
 
 .card-actions .edit-btn,
 .card-actions .reset-password-btn,
+.card-actions .reset-two-factor-btn,
 .card-actions .delete-btn {
   width: 100%;
   justify-content: center;

@@ -10,9 +10,8 @@ export interface User {
   company: string;
   role: 'admin' | 'employee' | 'user';
   customer_number: string;
-  resetPasswordToken?: string | null;
-  resetPasswordExpires?: string | null;
-  password?: string;
+  /** Zwei-Faktor-Anmeldung eingeschaltet. */
+  two_factor_enabled?: boolean;
   created_at: string;
   updated_at: string;
 }

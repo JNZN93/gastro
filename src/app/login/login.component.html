@@ -16,6 +16,12 @@
         
         <!-- Login Form -->
         <div class="login-card">
+          @if (challengeToken) {
+          <app-two-factor-login
+            [challengeToken]="challengeToken"
+            (completed)="finishLogin($event)"
+            (cancelled)="cancelTwoFactor($event)" />
+          } @else {
           <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form">
             <div class="input-group">
               <input type="email" formControlName="email" placeholder=" " required>
@@ -47,6 +53,7 @@
               <a routerLink="/registration">Account erstellen</a>
             </div>
           </form>
+          }
 
           @if(errorMessage) {
           <div class="error-message">

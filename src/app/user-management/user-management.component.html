@@ -133,6 +133,9 @@
               <span class="role-badge" [class]="'role-' + user.role">
                 {{ getRoleDisplayName(user.role) }}
               </span>
+              @if (user.role === 'admin' || user.two_factor_enabled) {
+              <span class="two-factor-badge" [class.on]="user.two_factor_enabled">{{ user.two_factor_enabled ? 'Mit 2FA' : 'Ohne 2FA' }}</span>
+              }
             </td>
             <td class="customer-number">{{ user.customer_number || '-' }}</td>
             <td class="created-date">{{ user.created_at | date: 'dd.MM.yyyy' }}</td>
@@ -150,6 +153,11 @@
                   </svg>
                   Reset
                 </button>
+                @if (canResetTwoFactor(user)) {
+                <button class="reset-two-factor-btn" (click)="openResetTwoFactorModal(user)" title="Zwei-Faktor-Anmeldung zurücksetzen">
+                  2FA zurücksetzen
+                </button>
+                }
                 <button class="delete-btn" (click)="openDeleteUserModal(user)" title="Benutzer löschen">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
@@ -173,9 +181,14 @@
             <h3 class="user-name">{{ user.name }}</h3>
             <span class="user-email">{{ user.email }}</span>
           </div>
-          <span class="role-badge" [class]="'role-' + user.role">
-            {{ getRoleDisplayName(user.role) }}
-          </span>
+          <div class="card-badges">
+            <span class="role-badge" [class]="'role-' + user.role">
+              {{ getRoleDisplayName(user.role) }}
+            </span>
+            @if (user.role === 'admin' || user.two_factor_enabled) {
+            <span class="two-factor-badge" [class.on]="user.two_factor_enabled">{{ user.two_factor_enabled ? 'Mit 2FA' : 'Ohne 2FA' }}</span>
+            }
+          </div>
         </div>
         
         <div class="card-body">
@@ -210,6 +223,11 @@
             </svg>
             Reset
           </button>
+          @if (canResetTwoFactor(user)) {
+          <button class="reset-two-factor-btn" (click)="openResetTwoFactorModal(user)" title="Zwei-Faktor-Anmeldung zurücksetzen">
+            2FA zurücksetzen
+          </button>
+          }
           <button class="delete-btn" (click)="openDeleteUserModal(user)" title="Benutzer löschen">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
@@ -401,6 +419,35 @@
           }
         </button>
       </div>
+    </div>
+  </div>
+  }
+
+  <!-- Zwei-Faktor-Anmeldung zurücksetzen -->
+  @if (userToResetTwoFactor) {
+  <div class="modal-overlay" (click)="closeResetTwoFactorModal()">
+    <div class="reset-password-modal two-factor-modal" role="dialog" aria-labelledby="reset-two-factor-title" (click)="$event.stopPropagation()">
+      <h3 id="reset-two-factor-title">2FA zurücksetzen</h3>
+      <p>
+        <strong>{{ userToResetTwoFactor.name || userToResetTwoFactor.email }}</strong> wird überall abgemeldet
+        und meldet sich danach nur mit dem Passwort an.
+      </p>
+      <p class="warning-text">Bitte vorher anrufen oder persönlich nachfragen, ob die Bitte wirklich von dieser Person kommt.</p>
+      @if (currentUserHasTwoFactor) {
+        <p>Bestätigen Sie mit dem Code aus <strong>Ihrer eigenen</strong> App.</p>
+        <app-two-factor-code-form
+          submitLabel="Zurücksetzen"
+          [busy]="isResettingTwoFactor"
+          [error]="twoFactorError"
+          (codeSubmitted)="confirmResetTwoFactor($event)"
+          (cancelled)="closeResetTwoFactorModal()" />
+      } @else {
+        <p>Das geht nur, wenn Sie selbst die Zwei-Faktor-Anmeldung nutzen.</p>
+        <div class="modal-actions">
+          <button class="btn-secondary" (click)="closeResetTwoFactorModal()">Abbrechen</button>
+          <button class="btn-primary" routerLink="/zwei-faktor">Einrichten</button>
+        </div>
+      }
     </div>
   </div>
   }

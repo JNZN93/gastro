@@ -49,6 +49,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   { label: 'Mitarbeiteransicht', route: '/employees', icon: 'groups', group: 'team', roles: ['admin'] },
   { label: 'Mitarbeiterplanung', route: '/mitarbeiterplanung', icon: 'calendar_month', group: 'team', roles: ['admin'] },
   { label: 'User Management', route: '/user-management', icon: 'manage_accounts', group: 'team', roles: ['admin'] },
+  { label: 'Zwei-Faktor-Anmeldung', route: '/zwei-faktor', icon: 'verified_user', group: 'team', roles: ['admin'] },
   { label: 'Reports & Analysen', route: '/reports', icon: 'analytics', group: 'team', roles: ['admin'] },
 ];
 

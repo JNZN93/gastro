@@ -1,10 +1,12 @@
 import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../authentication.service';
 import { UserService, User, UserFormData } from '../user.service';
 import { environment } from '../../environments/environment';
+import { TwoFactorCodeFormComponent } from '../two-factor/code-form.component';
+import { serverMessage, TwoFactorService } from '../two-factor/two-factor.service';
 
 interface CustomerRecord {
   id: number;
@@ -19,7 +21,7 @@ interface CustomerRecord {
 
 @Component({
   selector: 'app-user-management',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink, TwoFactorCodeFormComponent],
   templateUrl: './user-management.component.html',
   styleUrl: './user-management.component.scss',
 })
@@ -48,6 +50,14 @@ export class UserManagementComponent implements OnInit {
   userToDelete: User | null = null;
   confirmDeleteEmail: string = '';
 
+  // Zwei-Faktor-Anmeldung eines anderen Admins zurücksetzen
+  userToResetTwoFactor: User | null = null;
+  isResettingTwoFactor = false;
+  twoFactorError: string | null = null;
+  private currentUserId: number | null = null;
+  /** Diese Sitzung wurde selbst mit einem Code bestätigt. */
+  currentUserHasTwoFactor = false;
+
   // Form data
   userFormData: UserFormData = {
     name: '',
@@ -74,7 +84,8 @@ export class UserManagementComponent implements OnInit {
   constructor(
     private router: Router,
     private userService: UserService,
-    private authService: AuthService
+    private authService: AuthService,
+    private twoFactor: TwoFactorService
   ) { }
 
   ngOnInit(): void {
@@ -119,6 +130,8 @@ export class UserManagementComponent implements OnInit {
         if (response?.user?.role !== 'admin') {
           this.router.navigate(['/login']);
         }
+        this.currentUserId = response?.user?.id ?? null;
+        this.currentUserHasTwoFactor = response?.user?.mfa === true;
       },
       error: (error) => {
         console.error(error);
@@ -289,6 +302,39 @@ export class UserManagementComponent implements OnInit {
       },
       complete: () => {
         this.isResettingPassword = false;
+      }
+    });
+  }
+
+  // Zwei-Faktor-Anmeldung
+  canResetTwoFactor(user: User): boolean {
+    return !!user.two_factor_enabled && user.id !== this.currentUserId;
+  }
+
+  openResetTwoFactorModal(user: User) {
+    this.userToResetTwoFactor = user;
+    this.twoFactorError = null;
+  }
+
+  closeResetTwoFactorModal() {
+    this.userToResetTwoFactor = null;
+    this.isResettingTwoFactor = false;
+  }
+
+  confirmResetTwoFactor(code: string) {
+    const user = this.userToResetTwoFactor;
+    if (!user) return;
+    this.isResettingTwoFactor = true;
+    this.twoFactorError = null;
+    this.twoFactor.resetForUser(user.id, code).subscribe({
+      next: () => {
+        this.closeResetTwoFactorModal();
+        this.loadUsers();
+        this.showSuccessMessage('Zurückgesetzt', `${user.name || user.email} kann sich wieder mit dem Passwort anmelden und sollte die Zwei-Faktor-Anmeldung gleich neu einrichten.`);
+      },
+      error: (error: any) => {
+        this.isResettingTwoFactor = false;
+        this.twoFactorError = serverMessage(error);
       }
     });
   }
