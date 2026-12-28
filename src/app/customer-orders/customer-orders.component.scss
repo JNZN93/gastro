@@ -8807,3 +8807,6 @@
 
   &.negative { color: #b3261e; }
 }
+
+// In den Tabellen zurückhaltend grau, damit Menge und Preis im Vordergrund stehen. Minus bleibt rot.
+td.stock:not(.negative) { color: #6b7280; }
