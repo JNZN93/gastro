@@ -1,6 +1,7 @@
 import { Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Observable } from 'rxjs';
 import { A11yModule } from '@angular/cdk/a11y';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { environment } from '../../environments/environment';
@@ -8,6 +9,7 @@ import { trigger, transition, style, animate } from '@angular/animations';
 import { ZXingScannerComponent, ZXingScannerModule } from '@zxing/ngx-scanner';
 import { BarcodeFormat } from '@zxing/browser';
 import { PfandLink, buildPfandLinks, computeAutoPfand, isPfandArticle } from './inventory-pfand';
+import { readStoredRole } from '../pwa/session-role';
 import { encodeWindows1252 } from '../utils/windows-1252.util';
 import { QuantityCalculatorComponent } from './quantity-calculator/quantity-calculator.component';
 
@@ -44,9 +46,10 @@ interface InventoryHistoryEntry {
 }
 
 /** Reiter der Seite. 'articles' gibt es nur mobil, am Desktop ist die Artikelliste immer sichtbar. */
-type InventoryView = 'articles' | 'session' | 'saved' | 'negative' | 'history';
+type InventoryView = 'articles' | 'requests' | 'session' | 'saved' | 'history';
 
 const ARTICLES_PER_PAGE = 60;
+const MAX_REQUEST_MATCHES = 8;
 
 @Component({
   selector: 'app-inventory',
@@ -101,8 +104,14 @@ export class InventoryComponent implements OnInit, OnDestroy {
   private savedQuantities = new Map<string, number>();
   progress = { saved: 0, unsaved: 0, open: 0, total: 0 };
 
-  // Reiter "Minusbestand": Artikel mit negativem orgaMAX-Bestand, größtes Minus zuerst
-  negativeArticles: Article[] = [];
+  // Reiter "Zu zählen": vom Admin vorgemerkte Artikel. Der Server löscht die Vormerkung beim Speichern der Zählung.
+  readonly isAdmin = readStoredRole() === 'admin';
+  private requestedNumbers: string[] = [];
+  requestedArticles: Article[] = [];
+  requestsFailed: boolean = false;
+  isChangingRequest: boolean = false;
+  requestSearchTerm: string = '';
+  requestMatches: Article[] = [];
 
   // Automatischer Pfand (siehe inventory-pfand.ts): Artikel → Pfand-Artikel, und je Pfand-Artikel
   // die Menge, die aus gezählten Artikeln dazukommt. Von Hand gezählter Pfand steht in den Maps oben.
@@ -269,6 +278,7 @@ export class InventoryComponent implements OnInit, OnDestroy {
     this.loadInventoryFromStorage();
     this.loadHistoryFromStorage();
     this.loadSavedInventoryData();
+    this.loadCountRequests();
     this.refreshCounts();
   }
 
@@ -312,6 +322,9 @@ export class InventoryComponent implements OnInit, OnDestroy {
       this.articlesScrollTop = window.scrollY;
     }
     this.activeView = view;
+    if (view === 'requests') {
+      this.loadCountRequests();
+    }
     if (replacesList) {
       setTimeout(() => window.scrollTo({ top: view === 'articles' ? this.articlesScrollTop : 0 }));
     }
@@ -423,12 +436,10 @@ export class InventoryComponent implements OnInit, OnDestroy {
       next: (products) => {
         this.articles = this.withBreakableNames(products);
         this.pfandLinks = buildPfandLinks(this.articles);
-        this.negativeArticles = this.articles
-          .filter(a => Number(a.orgamax_stock_quantity ?? 0) < 0)
-          .sort((a, b) => Number(a.orgamax_stock_quantity) - Number(b.orgamax_stock_quantity));
         this.categories = [...new Set(this.articles.map(a => a.category).filter(Boolean))]
           .sort((a, b) => a.localeCompare(b, 'de'));
         this.refreshCounts();
+        this.refreshRequests();
         this.filterArticles();
         this.isLoading = false;
       },
@@ -436,6 +447,75 @@ export class InventoryComponent implements OnInit, OnDestroy {
         console.error('Fehler beim Laden der Artikel:', error);
         this.articlesFailed = true;
         this.isLoading = false;
+      }
+    });
+  }
+
+  loadCountRequests(): void {
+    this.http.get<{ article_number: string }[]>(`${environment.apiUrl}/api/inventory/count-requests`, { headers: this.getAuthHeaders() }).subscribe({
+      next: (requests) => {
+        this.requestedNumbers = requests.map(request => request.article_number);
+        this.requestsFailed = false;
+        this.refreshRequests();
+      },
+      error: (error) => {
+        console.error('Fehler beim Laden der Vormerkungen:', error);
+        this.requestsFailed = true;
+      }
+    });
+  }
+
+  private refreshRequests(): void {
+    const articlesByNumber = new Map(this.articles.map(a => [a.article_number, a]));
+    this.requestedArticles = this.requestedNumbers
+      .map(articleNumber => articlesByNumber.get(articleNumber))
+      .filter((article): article is Article => !!article);
+    this.filterRequestMatches();
+  }
+
+  /** Suche zum Vormerken: Alle Begriffe müssen in Name, Nummer oder EAN vorkommen */
+  filterRequestMatches(): void {
+    const terms = this.requestSearchTerm.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (terms.join('').length < 3) {
+      this.requestMatches = [];
+      return;
+    }
+    const requested = new Set(this.requestedNumbers);
+    this.requestMatches = this.articles.filter(article => {
+      const fields = [article.article_number, article.article_text, article.ean, ...(article.eans ?? [])]
+        .map(field => (field ?? '').toLowerCase());
+      return !requested.has(article.article_number) && terms.every(term => fields.some(field => field.includes(term)));
+    }).slice(0, MAX_REQUEST_MATCHES);
+  }
+
+  clearRequestSearch(): void {
+    this.requestSearchTerm = '';
+    this.filterRequestMatches();
+  }
+
+  requestCount(article: Article): void {
+    this.changeRequest(this.http.post(`${environment.apiUrl}/api/inventory/count-requests`,
+      { article_number: article.article_number }, { headers: this.getAuthHeaders() }));
+  }
+
+  cancelRequest(article: Article): void {
+    this.changeRequest(this.http.delete(`${environment.apiUrl}/api/inventory/count-requests`,
+      { headers: this.getAuthHeaders(), params: { article_number: article.article_number } }));
+  }
+
+  private changeRequest(change: Observable<unknown>): void {
+    this.isChangingRequest = true;
+    this.errorMessage = '';
+    change.subscribe({
+      next: () => {
+        this.isChangingRequest = false;
+        this.loadCountRequests();
+      },
+      error: (error) => {
+        console.error('Fehler beim Ändern der Vormerkung:', error);
+        this.isChangingRequest = false;
+        this.errorMessage = 'Die Vormerkung wurde nicht geändert. '
+          + (error.error?.error || 'Prüfen Sie die Verbindung und versuchen Sie es erneut.');
       }
     });
   }
@@ -731,8 +811,9 @@ export class InventoryComponent implements OnInit, OnDestroy {
         this.clearInventoryStorage();
         this.refreshCounts();
         
-        // Gespeicherte Daten neu laden
+        // Gespeicherte Daten neu laden, gezählte Vormerkungen sind jetzt erledigt
         this.loadSavedInventoryData();
+        this.loadCountRequests();
         
         // Nach 3 Sekunden Nachricht ausblenden
         setTimeout(() => {

@@ -118,17 +118,77 @@
   <div class="side">
     <nav class="tabs" aria-label="Ansicht">
       <button type="button" class="tab tab-articles" [class.active]="activeView === 'articles'" [attr.aria-pressed]="activeView === 'articles'" (click)="setView('articles')">Artikel</button>
+      <button type="button" class="tab" [class.active]="activeView === 'requests'" [attr.aria-pressed]="activeView === 'requests'" (click)="setView('requests')">
+        Zu zählen <span class="tab-count requested" *ngIf="requestedArticles.length">{{ requestedArticles.length }}</span>
+      </button>
       <button type="button" class="tab tab-session" [class.active]="activeView === 'session'" [attr.aria-pressed]="activeView === 'session'" (click)="setView('session')">
         Zählung <span class="tab-count unsaved" *ngIf="inventoryEntries.length">{{ inventoryEntries.length }}</span>
       </button>
       <button type="button" class="tab" [class.active]="activeView === 'saved'" [attr.aria-pressed]="activeView === 'saved'" (click)="setView('saved')">
         Gespeichert <span class="tab-count" *ngIf="savedInventoryEntries.length">{{ savedInventoryEntries.length }}</span>
       </button>
-      <button type="button" class="tab" [class.active]="activeView === 'negative'" [attr.aria-pressed]="activeView === 'negative'" (click)="setView('negative')">
-        Minusbestand <span class="tab-count negative" *ngIf="negativeArticles.length">{{ negativeArticles.length }}</span>
-      </button>
       <button type="button" class="tab" [class.active]="activeView === 'history'" [attr.aria-pressed]="activeView === 'history'" (click)="setView('history')">Verlauf</button>
     </nav>
+
+    <section class="panel panel-requests" aria-label="Zu zählende Artikel">
+      <div class="saved-search" *ngIf="isAdmin">
+        <div class="search">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input
+            type="search"
+            [(ngModel)]="requestSearchTerm"
+            (ngModelChange)="filterRequestMatches()"
+            aria-label="Artikel zum Vormerken suchen"
+            placeholder="Artikel vormerken"
+            autocomplete="off"
+            enterkeyhint="search">
+          <button type="button" class="search-clear" *ngIf="requestSearchTerm" (click)="clearRequestSearch()" aria-label="Suche zum Vormerken leeren">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        </div>
+        <p class="hint" role="status" *ngIf="requestSearchTerm.trim() && requestMatches.length === 0">
+          {{ requestSearchTerm.trim().length < 3 ? 'Geben Sie mindestens 3 Zeichen ein.' : 'Kein weiterer Artikel gefunden.' }}
+        </p>
+      </div>
+      <ul class="entries request-matches" *ngIf="requestMatches.length > 0" aria-label="Suchergebnisse">
+        <li *ngFor="let article of requestMatches; trackBy: trackByArticleNumber">
+          <span class="row-text">
+            <span class="row-name">{{ article.article_text }}</span>
+            <span class="row-meta"><span>{{ article.article_number }}</span><span>Soll {{ orgamaxStockLabel(article) || '–' }}</span></span>
+          </span>
+          <button type="button" class="btn" [disabled]="isChangingRequest" (click)="requestCount(article)" [attr.aria-label]="article.article_text + ' zum Zählen vormerken'">Vormerken</button>
+        </li>
+      </ul>
+
+      <ul class="entries" *ngIf="requestedArticles.length > 0" aria-label="Vorgemerkte Artikel">
+        <li *ngFor="let article of requestedArticles; trackBy: trackByArticleNumber">
+          <button type="button" class="entry-open" (click)="openQuantityModal(article)">
+            <span class="row-text">
+              <span class="row-name">{{ article.article_text }}</span>
+              <span class="row-meta">
+                <span>{{ article.article_number }}</span>
+                <span>Soll {{ orgamaxStockLabel(article) || '–' }}</span>
+                <span class="row-saved" *ngIf="getSavedTotal(article.article_number) as saved">{{ saved }} gespeichert</span>
+              </span>
+            </span>
+            <span class="qty unsaved" *ngIf="isInSession(article.article_number)">+{{ getSessionTotal(article.article_number) }}</span>
+          </button>
+          <button type="button" class="icon-btn" *ngIf="isAdmin" [disabled]="isChangingRequest" (click)="cancelRequest(article)" [attr.aria-label]="'Vormerkung von ' + article.article_text + ' entfernen'">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        </li>
+      </ul>
+      <p class="hint request-hint" *ngIf="requestedArticles.length > 0">Zum Zählen antippen. Nach „Inventur speichern“ verschwindet der Artikel aus dieser Liste.</p>
+
+      <div class="note" *ngIf="requestsFailed" role="alert">
+        <p><strong>Die Liste konnte nicht geladen werden.</strong></p>
+        <button type="button" class="btn" (click)="loadCountRequests()">Neu laden</button>
+      </div>
+      <div class="note" *ngIf="!requestsFailed && articles.length > 0 && requestedArticles.length === 0 && requestMatches.length === 0">
+        <p><strong>Zurzeit ist kein Artikel vorgemerkt.</strong></p>
+        <p>{{ isAdmin ? 'Suchen Sie oben Artikel, die Ihre Mitarbeiter zählen sollen.' : 'Hier stehen Artikel, die gezielt gezählt werden sollen.' }}</p>
+      </div>
+    </section>
 
     <section class="panel panel-session" aria-label="Aktuelle Zählung">
       <ul class="entries" *ngIf="inventoryEntries.length > 0; else noSession">
@@ -239,34 +299,6 @@
         <p><strong>Noch keine Mengen gespeichert.</strong></p>
         <p>Nach „Inventur speichern“ stehen die gezählten Artikel hier.</p>
       </div>
-    </section>
-
-    <section class="panel panel-negative" aria-label="Artikel mit Minusbestand">
-      <ng-container *ngIf="negativeArticles.length > 0; else noNegative">
-        <p class="hint panel-hint">Soll-Bestand unter 0 laut letztem orgaMAX-Export. Zum Zählen antippen. Gezählte Artikel bleiben hier, bis orgaMAX einen neuen Bestand liefert.</p>
-        <ul class="entries">
-          <li *ngFor="let article of negativeArticles; trackBy: trackByArticleNumber">
-            <button type="button" class="entry-open" (click)="openQuantityModal(article)">
-              <span class="row-text">
-                <span class="row-name">{{ article.article_text }}</span>
-                <span class="row-meta">
-                  <span>{{ article.article_number }}</span>
-                  <span class="row-saved" *ngIf="isInSession(article.article_number) || isSaved(article.article_number)">
-                    {{ formatCount(getSavedTotal(article.article_number) + getSessionTotal(article.article_number)) }} gezählt
-                  </span>
-                </span>
-              </span>
-              <span class="qty negative">{{ orgamaxStockLabel(article) }}</span>
-            </button>
-          </li>
-        </ul>
-      </ng-container>
-      <ng-template #noNegative>
-        <div class="note" *ngIf="articles.length > 0">
-          <p><strong>Kein Artikel ist im Minus.</strong></p>
-          <p>Hier stehen Artikel, deren Bestand laut letztem orgaMAX-Export unter 0 liegt.</p>
-        </div>
-      </ng-template>
     </section>
 
     <section class="panel panel-history" aria-label="Verlauf">
