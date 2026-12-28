@@ -313,6 +313,27 @@ button {
   font-weight: 500;
 }
 
+// Soll-Bestand aus dem letzten orgaMAX-Export, "–" wenn orgaMAX keinen geliefert hat
+.target {
+  flex: none;
+  min-width: 3.25rem;
+  text-align: right;
+  line-height: 1.25;
+}
+
+.target-label {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+
+.target-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+
+  &.negative { color: var(--danger); }
+}
+
 // Das Mengenfeld: leer, neu gezählt oder gespeichert
 .count {
   position: relative;
@@ -382,18 +403,20 @@ button {
   gap: 0.25rem;
   padding: 0 0.5rem;
   border-bottom: 1px solid var(--line);
+  // Passen nicht alle Reiter nebeneinander, stehen die übrigen in einer zweiten Zeile
+  flex-wrap: wrap;
 }
 
 .tab {
   flex: 1 1 auto;
   min-height: 48px;
-  padding: 0 0.5rem;
+  padding: 0 0.25rem;
   border: 0;
   border-bottom: 3px solid transparent;
   margin-bottom: -1px;
   background: none;
   color: var(--ink-soft);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   white-space: nowrap;
 
@@ -421,6 +444,11 @@ button {
 
   &.unsaved {
     background: var(--unsaved);
+    color: #fff;
+  }
+
+  &.negative {
+    background: var(--danger);
     color: #fff;
   }
 }
@@ -478,6 +506,12 @@ button {
     background: #f1f5f9;
     color: var(--danger);
   }
+}
+
+.panel-hint {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
 }
 
 .panel-tools {
@@ -664,6 +698,7 @@ button {
 
 [data-view='session'] .panel-session,
 [data-view='saved'] .panel-saved,
+[data-view='negative'] .panel-negative,
 [data-view='history'] .panel-history {
   display: block;
 }
@@ -723,6 +758,7 @@ button {
 // Spezifischer als .panel { display: none } oben
 .inventory[data-view='session'] .panel-session,
 .inventory[data-view='saved'] .panel-saved,
+.inventory[data-view='negative'] .panel-negative,
 .inventory[data-view='history'] .panel-history {
   display: block;
 }
@@ -740,7 +776,6 @@ button {
     font-size: 0.75rem;
   }
 
-  .tab { padding: 0 0.25rem; font-size: 0.8125rem; }
   .row { gap: 0.75rem; padding-left: 0.875rem; }
   .filters { gap: 0.25rem 1rem; }
   .select select { max-width: 11.5rem; }

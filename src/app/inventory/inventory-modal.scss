@@ -229,9 +229,19 @@
 
   .dialog { padding: 1.25rem; }
 
+  .dialog-actions {
+    flex-wrap: wrap;
+  }
+
   .dialog-actions .btn {
     flex: 1 1 auto;
     min-height: 48px;
+  }
+
+  // Drei Knöpfe passen nicht nebeneinander: "Bestand ist 0" in eigener Zeile darunter
+  .dialog-actions .count-zero {
+    order: 1;
+    flex-basis: 100%;
   }
 }
 

@@ -20,6 +20,7 @@ interface Article {
   eans?: string[]; // Array von EANs aus product_eans Tabelle
   article_notes?: string; // Artikel-Notizen
   custom_field_1?: string | null; // Artikelnummer des hinterlegten Pfand-Artikels
+  orgamax_stock_quantity?: string | null; // Bestand aus dem letzten orgaMAX-Export (Dezimalzahl als Text), null = keiner geliefert
 }
 
 /** Automatisch mitgezählter Pfand, für die Listen in "Zählung" und "Gespeichert" */
@@ -43,7 +44,7 @@ interface InventoryHistoryEntry {
 }
 
 /** Reiter der Seite. 'articles' gibt es nur mobil, am Desktop ist die Artikelliste immer sichtbar. */
-type InventoryView = 'articles' | 'session' | 'saved' | 'history';
+type InventoryView = 'articles' | 'session' | 'saved' | 'negative' | 'history';
 
 const ARTICLES_PER_PAGE = 60;
 
@@ -99,6 +100,9 @@ export class InventoryComponent implements OnInit, OnDestroy {
   private sessionQuantities = new Map<string, number>();
   private savedQuantities = new Map<string, number>();
   progress = { saved: 0, unsaved: 0, open: 0, total: 0 };
+
+  // Reiter "Minusbestand": Artikel mit negativem orgaMAX-Bestand, größtes Minus zuerst
+  negativeArticles: Article[] = [];
 
   // Automatischer Pfand (siehe inventory-pfand.ts): Artikel → Pfand-Artikel, und je Pfand-Artikel
   // die Menge, die aus gezählten Artikeln dazukommt. Von Hand gezählter Pfand steht in den Maps oben.
@@ -322,6 +326,12 @@ export class InventoryComponent implements OnInit, OnDestroy {
     return value.toLocaleString('de-DE');
   }
 
+  /** Bestand aus dem letzten orgaMAX-Export. Leer, wenn orgaMAX keinen geliefert hat (z. B. Stücklisten); 0 ist ein Bestand. */
+  orgamaxStockLabel(article: Article): string {
+    const stock = article.orgamax_stock_quantity;
+    return stock === null || stock === undefined ? '' : this.formatCount(Number(stock));
+  }
+
   /** Nach jeder Änderung an Zählung, gespeicherten Mengen oder Artikeln aufrufen */
   private refreshCounts(): void {
     this.sessionQuantities = new Map(this.inventoryEntries.map(e => [e.article_number, e.quantity]));
@@ -382,12 +392,12 @@ export class InventoryComponent implements OnInit, OnDestroy {
   }
 
   /** In dieser Zählung erfasst, von Hand oder als automatischer Pfand */
-  private isInSession(articleNumber: string): boolean {
+  isInSession(articleNumber: string): boolean {
     return this.sessionQuantities.has(articleNumber) || this.autoPfandSession.has(articleNumber);
   }
 
   /** Gespeichert, von Hand oder als automatischer Pfand */
-  private isSaved(articleNumber: string): boolean {
+  isSaved(articleNumber: string): boolean {
     return this.savedQuantities.has(articleNumber) || this.autoPfandSaved.has(articleNumber);
   }
 
@@ -413,6 +423,9 @@ export class InventoryComponent implements OnInit, OnDestroy {
       next: (products) => {
         this.articles = this.withBreakableNames(products);
         this.pfandLinks = buildPfandLinks(this.articles);
+        this.negativeArticles = this.articles
+          .filter(a => Number(a.orgamax_stock_quantity ?? 0) < 0)
+          .sort((a, b) => Number(a.orgamax_stock_quantity) - Number(b.orgamax_stock_quantity));
         this.categories = [...new Set(this.articles.map(a => a.category).filter(Boolean))]
           .sort((a, b) => a.localeCompare(b, 'de'));
         this.refreshCounts();
@@ -766,9 +779,9 @@ export class InventoryComponent implements OnInit, OnDestroy {
               };
             });
 
-            // Bei Teilinventur: Nur Artikel mit Menge > 0 exportieren
+            // Bei Teilinventur: Nur Artikel mit Menge > 0 und bewusst mit 0 gezählte exportieren
             if (!this.isFullInventory) {
-              exportEntries = exportEntries.filter(entry => entry.quantity > 0);
+              exportEntries = exportEntries.filter(entry => entry.quantity > 0 || inventoryMap.get(entry.article_number) === 0);
             }
 
             // Sortiere nach Artikelnummer
@@ -1033,10 +1046,26 @@ export class InventoryComponent implements OnInit, OnDestroy {
     return this.getInventoryQuantity(this.selectedArticle?.article_number ?? '') + (this.quantityInput || 0);
   }
 
+  /** "Bestand ist 0" geht nur, solange für den Artikel nichts erfasst ist: Mengen werden addiert, eine 0 würde nichts ändern */
+  get canCountZero(): boolean {
+    const articleNumber = this.selectedArticle?.article_number;
+    return !!articleNumber && !this.isInSession(articleNumber) && !this.isSaved(articleNumber);
+  }
+
+  /** Bereits bewusst mit 0 gezählt, neu oder gespeichert */
+  get isCountedZero(): boolean {
+    const articleNumber = this.selectedArticle?.article_number ?? '';
+    return (this.isInSession(articleNumber) || this.isSaved(articleNumber))
+      && this.getSessionTotal(articleNumber) + this.getSavedTotal(articleNumber) === 0;
+  }
+
   /** Grund, warum die Eingabe nicht übernommen werden kann */
   get quantityProblem(): string {
     if (this.quantityInput && !Number.isInteger(this.quantityInput)) {
       return 'Bitte eine ganze Zahl eingeben.';
+    }
+    if (this.quantityInput === 0 && !this.canCountZero && !this.isCountedZero) {
+      return 'Für diesen Artikel ist schon eine Menge erfasst. Löschen Sie diese zuerst, um 0 zu zählen.';
     }
     if (this.resultingQuantity < 0) {
       const counted = this.getInventoryQuantity(this.selectedArticle?.article_number ?? '');
@@ -1047,7 +1076,14 @@ export class InventoryComponent implements OnInit, OnDestroy {
     return '';
   }
 
+  get canSubmitQuantity(): boolean {
+    return !this.quantityProblem && (!!this.quantityInput || (this.quantityInput === 0 && this.canCountZero));
+  }
+
   get quantityActionLabel(): string {
+    if (this.quantityInput === 0 && this.canCountZero) {
+      return 'Mit 0 zählen';
+    }
     if (!this.quantityInput || this.quantityProblem) {
       return this.quantityInput < 0 ? 'Abziehen' : 'Hinzufügen';
     }
@@ -1057,8 +1093,13 @@ export class InventoryComponent implements OnInit, OnDestroy {
     return this.quantityInput > 0 ? `${this.quantityInput} hinzufügen` : `${-this.quantityInput} abziehen`;
   }
 
+  countZero(): void {
+    this.quantityInput = 0;
+    this.addToInventoryFromModal();
+  }
+
   addToInventoryFromModal(): void {
-    if (!this.selectedArticle || !this.quantityInput || this.quantityProblem) {
+    if (!this.selectedArticle || !this.canSubmitQuantity) {
       return;
     }
 
@@ -1069,7 +1110,8 @@ export class InventoryComponent implements OnInit, OnDestroy {
     this.addToHistory(article_number, article_text, this.quantityInput);
 
     this.inventoryEntries = this.inventoryEntries.filter(entry => entry.article_number !== article_number);
-    if (quantity > 0) {
+    // Eingabe 0 = bewusst mit 0 gezählt. Ergibt erst ein Abzug 0, wird der Eintrag entfernt.
+    if (quantity > 0 || this.quantityInput === 0) {
       this.inventoryEntries.push({ article_number, quantity, article_text });
     }
 

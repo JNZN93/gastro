@@ -71,12 +71,16 @@
               <span class="row-auto" *ngIf="getAutoPfandTotal(article.article_number)">inkl. Pfand aus Artikeln</span>
             </span>
           </span>
-          <ng-container *ngIf="getSessionTotal(article.article_number) as counted; else notCounted">
-            <span class="count unsaved">+{{ counted }}<span class="sr-only"> neu gezählt</span></span>
+          <span class="target">
+            <span class="target-label">Soll</span>
+            <span class="target-value" [class.negative]="+(article.orgamax_stock_quantity ?? 0) < 0">{{ orgamaxStockLabel(article) || '–' }}</span>
+          </span>
+          <ng-container *ngIf="isInSession(article.article_number); else notCounted">
+            <span class="count unsaved">+{{ getSessionTotal(article.article_number) }}<span class="sr-only"> neu gezählt</span></span>
           </ng-container>
           <ng-template #notCounted>
-            <span class="count saved" *ngIf="getSavedTotal(article.article_number) as saved; else open">
-              <i class="bi bi-check-lg" aria-hidden="true"></i>{{ saved }}<span class="sr-only"> gespeichert</span>
+            <span class="count saved" *ngIf="isSaved(article.article_number); else open">
+              <i class="bi bi-check-lg" aria-hidden="true"></i>{{ getSavedTotal(article.article_number) }}<span class="sr-only"> gespeichert</span>
             </span>
           </ng-template>
           <ng-template #open>
@@ -119,6 +123,9 @@
       </button>
       <button type="button" class="tab" [class.active]="activeView === 'saved'" [attr.aria-pressed]="activeView === 'saved'" (click)="setView('saved')">
         Gespeichert <span class="tab-count" *ngIf="savedInventoryEntries.length">{{ savedInventoryEntries.length }}</span>
+      </button>
+      <button type="button" class="tab" [class.active]="activeView === 'negative'" [attr.aria-pressed]="activeView === 'negative'" (click)="setView('negative')">
+        Minusbestand <span class="tab-count negative" *ngIf="negativeArticles.length">{{ negativeArticles.length }}</span>
       </button>
       <button type="button" class="tab" [class.active]="activeView === 'history'" [attr.aria-pressed]="activeView === 'history'" (click)="setView('history')">Verlauf</button>
     </nav>
@@ -171,7 +178,7 @@
           <i class="bi bi-download" aria-hidden="true"></i> CSV exportieren
         </button>
         <p class="hint">
-          {{ isFullInventory ? 'Alle Artikel, offene stehen mit Menge 0 in der Datei.' : 'Nur Artikel mit gespeicherter Menge.' }}
+          {{ isFullInventory ? 'Alle Artikel, offene stehen mit Menge 0 in der Datei.' : 'Nur gespeicherte Artikel, auch mit 0 gezählte.' }}
         </p>
       </div>
 
@@ -234,6 +241,34 @@
       </div>
     </section>
 
+    <section class="panel panel-negative" aria-label="Artikel mit Minusbestand">
+      <ng-container *ngIf="negativeArticles.length > 0; else noNegative">
+        <p class="hint panel-hint">Soll-Bestand unter 0 laut letztem orgaMAX-Export. Zum Zählen antippen. Gezählte Artikel bleiben hier, bis orgaMAX einen neuen Bestand liefert.</p>
+        <ul class="entries">
+          <li *ngFor="let article of negativeArticles; trackBy: trackByArticleNumber">
+            <button type="button" class="entry-open" (click)="openQuantityModal(article)">
+              <span class="row-text">
+                <span class="row-name">{{ article.article_text }}</span>
+                <span class="row-meta">
+                  <span>{{ article.article_number }}</span>
+                  <span class="row-saved" *ngIf="isInSession(article.article_number) || isSaved(article.article_number)">
+                    {{ formatCount(getSavedTotal(article.article_number) + getSessionTotal(article.article_number)) }} gezählt
+                  </span>
+                </span>
+              </span>
+              <span class="qty negative">{{ orgamaxStockLabel(article) }}</span>
+            </button>
+          </li>
+        </ul>
+      </ng-container>
+      <ng-template #noNegative>
+        <div class="note" *ngIf="articles.length > 0">
+          <p><strong>Kein Artikel ist im Minus.</strong></p>
+          <p>Hier stehen Artikel, deren Bestand laut letztem orgaMAX-Export unter 0 liegt.</p>
+        </div>
+      </ng-template>
+    </section>
+
     <section class="panel panel-history" aria-label="Verlauf">
       <ul class="entries" *ngIf="inventoryHistory.length > 0; else noHistory">
         <li *ngFor="let entry of inventoryHistory.slice().reverse(); trackBy: trackByHistoryEntry">
@@ -284,6 +319,7 @@
       <p class="row-meta">
         <span>{{ selectedArticle.article_number }}</span>
         <span *ngIf="selectedArticle.category">{{ categoryLabel(selectedArticle.category) }}</span>
+        <span *ngIf="orgamaxStockLabel(selectedArticle) as stock">Soll laut orgaMAX (letzter Export): {{ stock }}</span>
       </p>
       <p class="article-note" *ngIf="selectedArticle.article_notes">{{ selectedArticle.article_notes }}</p>
 
@@ -309,7 +345,7 @@
       </div>
       <p class="hint problem" id="quantityHint" role="alert" *ngIf="quantityProblem; else quantityInfo">{{ quantityProblem }}</p>
       <ng-template #quantityInfo>
-        <p class="hint" id="quantityHint">Eine negative Zahl zieht von dieser Zählung ab.</p>
+        <p class="hint" id="quantityHint">{{ isCountedZero ? 'Dieser Artikel ist mit 0 gezählt.' : 'Eine negative Zahl zieht von dieser Zählung ab.' }}</p>
       </ng-template>
 
       <app-quantity-calculator *ngIf="showCalculator" (applied)="quantityInput = $event"></app-quantity-calculator>
@@ -343,7 +379,8 @@
 
       <div class="dialog-actions">
         <button type="button" class="btn" (click)="closeQuantityModal()">Abbrechen</button>
-        <button type="submit" class="btn primary" [disabled]="!quantityInput || !!quantityProblem">{{ quantityActionLabel }}</button>
+        <button type="button" class="btn count-zero" *ngIf="canCountZero && !quantityInput && quantityInput !== 0" (click)="countZero()">Bestand ist 0</button>
+        <button type="submit" class="btn primary" [disabled]="!canSubmitQuantity">{{ quantityActionLabel }}</button>
       </div>
     </form>
   </div>
