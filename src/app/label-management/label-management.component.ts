@@ -9,6 +9,7 @@ import { MyDialogComponent } from '../my-dialog/my-dialog.component';
 import { ZXingScannerComponent, ZXingScannerModule } from '@zxing/ngx-scanner';
 import { BarcodeFormat } from '@zxing/browser';
 import { fullPageHtml, labelSheetHtml, printHtml } from './label-print';
+import { LabelQueueService } from '../services/label-queue.service';
 import { OffersService, OfferWithProducts } from '../offers.service';
 
 interface Product {
@@ -81,7 +82,7 @@ export class LabelManagementComponent implements OnInit {
   isLoadingPriceChangeQueue: boolean = false;
   priceChangeQueueError: string | null = null;
 
-  constructor(private http: HttpClient, private router: Router, private dialog: MatDialog, private offersService: OffersService) {}
+  constructor(private http: HttpClient, private router: Router, private dialog: MatDialog, private offersService: OffersService, private labelQueue: LabelQueueService) {}
 
   ngOnInit(): void {
     this.loadProducts();
@@ -336,6 +337,7 @@ export class LabelManagementComponent implements OnInit {
       { headers: this.getAuthHeaders() }
     ).subscribe({
       next: () => {
+        this.labelQueue.refresh();
         this.selectedProducts = [];
         this.saveCartToLocalStorage();
       },

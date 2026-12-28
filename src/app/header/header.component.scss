@@ -1,4 +1,21 @@
 @use "../../styles.scss";
+// Rotes Zähler-Badge (Warenkorb, Etiketten)
+@mixin count-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #ff3b30;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
 
 // Floating glass toolbar (macOS-style)
 // Bleibt innerhalb der reservierten 70px (body margin-top, Sidebar top: 70px),
@@ -144,25 +161,14 @@ header.glass-bar {
       position: absolute;
       top: 3px;
       right: 1px;
-      min-width: 18px;
-      height: 18px;
-      padding: 0 5px;
-      box-sizing: border-box;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 999px;
-      background: #ff3b30;
-      color: #fff;
-      font-size: 11px;
-      font-weight: 600;
-      line-height: 1;
+      @include count-badge;
       box-shadow: 0 0 0 2px rgba(250, 250, 252, 0.9);
     }
   }
 
   // Menü
   .hamburger-menu {
+    position: relative;
     width: 40px;
     height: 40px;
     padding: 0;
@@ -182,6 +188,14 @@ header.glass-bar {
         border-radius: 1px;
         background-color: var(--glass-ink-soft);
       }
+    }
+
+    .menu-badge {
+      position: absolute;
+      top: 1px;
+      right: -1px;
+      @include count-badge;
+      box-shadow: 0 0 0 2px rgba(250, 250, 252, 0.9);
     }
   }
 
@@ -723,6 +737,12 @@ header.glass-bar {
     font-size: 18px;
     line-height: 18px;
     color: rgba(29, 29, 31, 0.62);
+  }
+
+  .menu-item-badge {
+    @include count-badge;
+    flex-shrink: 0;
+    margin-left: auto;
   }
 
   // aktuelle Seite: dezent in Akzentfarbe

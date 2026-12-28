@@ -14,6 +14,7 @@ import { environment } from '../../environments/environment';
 import { WebPushService } from '../pwa/web-push.service';
 import { clearStoredRole, readStoredRole } from '../pwa/session-role';
 import { MatIconModule } from '@angular/material/icon';
+import { LabelQueueService } from '../services/label-queue.service';
 import { isStaffNavItemActive, StaffNavGroup, StaffNavItem, staffNavGroupsFor } from '../navigation/staff-nav';
 
 @Component({
@@ -59,7 +60,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
     private dialog: MatDialog,
     private ngZone: NgZone,
     private http: HttpClient,
-    private webPush: WebPushService
+    private webPush: WebPushService,
+    public labelQueue: LabelQueueService
   ) {
     this.loginForm = this.fb.group({
       email: ['', [Validators.required, Validators.email]],
@@ -302,6 +304,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
     if (this.showSideModal) return;
     this.toggleService.close(); // Menü und Warenkorb nie gleichzeitig offen
     this.showSideModal = true;
+    this.labelQueue.refresh();
     this.ngZone.runOutsideAngular(() => this.playMenuOpen(viaKeyboard));
   }
 

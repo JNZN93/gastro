@@ -14,6 +14,7 @@ import { AuthService } from '../authentication.service';
 import { UploadLoadingComponent } from "../upload-loading/upload-loading.component";
 import { GlobalService } from '../global.service';
 import { ArtikelDataService } from '../artikel-data.service';
+import { LabelQueueService } from '../services/label-queue.service';
 import { environment } from '../../environments/environment';
 
 @Component({
@@ -70,7 +71,8 @@ export class AdminComponent implements OnInit, OnDestroy {
     private http: HttpClient,
     private authService: AuthService,
     public globalService: GlobalService,
-    private artikelService: ArtikelDataService
+    private artikelService: ArtikelDataService,
+    public labelQueue: LabelQueueService
   ) { }
 
   ngOnInit(): void {
@@ -645,6 +647,7 @@ formatDate(dateString: string): string {
           }
 
           if (status.status === 'completed') {
+            this.labelQueue.refresh();
             const stats = status.result;
             const message = stats
               ? `Artikeldaten erfolgreich importiert.\n\nNeu: ${stats.newProducts}\nAktualisiert: ${stats.updatedProducts}\nUnverändert: ${stats.unchangedProducts}\nDeaktiviert: ${stats.deactivatedProducts}\nFehler: ${stats.errors}`

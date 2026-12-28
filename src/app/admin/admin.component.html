@@ -90,6 +90,9 @@
           <mat-icon>sell</mat-icon>
         </div>
         <span>Etikettendruck</span>
+        @if (labelQueue.count() > 0) {
+          <span class="action-badge" [attr.aria-label]="labelQueue.count() + ' Artikel mit geändertem Preis'">{{ labelQueue.count() > 99 ? '99+' : labelQueue.count() }}</span>
+        }
       </button>
 
       <button type="button" class="action-card action-routes" routerLink="/route-planning" *ngIf="isAdmin() || isEmployee()">

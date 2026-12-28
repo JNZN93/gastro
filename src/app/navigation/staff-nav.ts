@@ -7,6 +7,8 @@ export interface StaffNavItem {
   group: StaffNavGroupId;
   roles: StaffRole[];
   exact?: boolean;
+  /** Zähler am Eintrag: Etiketten mit geändertem Preis */
+  badge?: 'labelQueue';
 }
 
 export type StaffNavGroupId = 'general' | 'orders' | 'logistics' | 'assortment' | 'team';
@@ -38,7 +40,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   { label: 'Offene Rechnungen', route: '/open-invoices', icon: 'receipt', group: 'orders', roles: ['admin'] },
 
   { label: 'Lagerbestand / Inventur', route: '/inventory', icon: 'warehouse', group: 'logistics', roles: ['admin', 'employee'] },
-  { label: 'Etikettendruck', route: '/label-management', icon: 'sell', group: 'logistics', roles: ['admin', 'employee'] },
+  { label: 'Etikettendruck', route: '/label-management', icon: 'sell', group: 'logistics', roles: ['admin', 'employee'], badge: 'labelQueue' },
   { label: 'Routenplanung', route: '/route-planning', icon: 'map', group: 'logistics', roles: ['admin', 'employee'] },
   { label: 'Geräte-Tracking', route: '/device-tracking', icon: 'location_on', group: 'logistics', roles: ['admin'] },
 
