@@ -92,6 +92,8 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
   globalArtikels: any[] = [];
   // Bestand aus dem letzten orgaMAX-Export je Artikelnummer, nur wenn orgaMAX einen geliefert hat
   private orgamaxStock = new Map<string, number>();
+  /** Stücklistenartikel: Bestand ist aus den Bestandteilen berechnet. */
+  private calculatedStock = new Set<string>();
   filteredArtikels: any[] = [];
   customerArticlePrices: any[] = []; // Neue Property für Kunden-Artikel-Preise
   pendingCustomerForPriceUpdate: any = null; // Temporärer Kunde für Preis-Updates nach dem Laden der Artikel
@@ -376,6 +378,9 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
             this.orgamaxStock = new Map(this.globalArtikels
               .filter(a => a.orgamax_stock_quantity != null)
               .map(a => [String(a.article_number), Number(a.orgamax_stock_quantity)] as [string, number]));
+            this.calculatedStock = new Set(this.globalArtikels
+              .filter(a => a.management_type === 3)
+              .map(a => String(a.article_number)));
             // Erstelle zusätzliches pfand-array für Artikel mit category "PFAND" (nur initial, da PFAND-Artikel statisch sind)
             this.globalService.setPfandArtikels(this.globalArtikels);
             this.artikelData = this.globalArtikels;
@@ -3028,8 +3033,11 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
   }
 
   orgamaxStockLabel(item: any): string {
-    const stock = this.orgamaxStock.get(String(item?.article_number));
-    return stock === undefined ? '–' : stock.toLocaleString('de-DE', { maximumFractionDigits: 3 });
+    const number = String(item?.article_number);
+    const stock = this.orgamaxStock.get(number);
+    if (stock === undefined) return '–';
+    const label = stock.toLocaleString('de-DE', { maximumFractionDigits: 3 });
+    return this.calculatedStock.has(number) ? `${label} (berechnet)` : label;
   }
 
   isOrgamaxStockNegative(item: any): boolean {
