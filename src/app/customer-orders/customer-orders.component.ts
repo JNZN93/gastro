@@ -90,6 +90,8 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
   customerNotes1: string = ''; // Anmerkungen für Auftrag 1 im Split-Modus
   customerNotes2: string = ''; // Anmerkungen für Auftrag 2 im Split-Modus
   globalArtikels: any[] = [];
+  // Bestand aus dem letzten orgaMAX-Export je Artikelnummer, nur wenn orgaMAX einen geliefert hat
+  private orgamaxStock = new Map<string, number>();
   filteredArtikels: any[] = [];
   customerArticlePrices: any[] = []; // Neue Property für Kunden-Artikel-Preise
   pendingCustomerForPriceUpdate: any = null; // Temporärer Kunde für Preis-Updates nach dem Laden der Artikel
@@ -371,6 +373,9 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
             
             // SCHNELLVERKAUF-Artikel basierend auf Benutzerrolle filtern
             this.globalArtikels = this.globalService.filterSchnellverkaufArticles(res);
+            this.orgamaxStock = new Map(this.globalArtikels
+              .filter(a => a.orgamax_stock_quantity != null)
+              .map(a => [String(a.article_number), Number(a.orgamax_stock_quantity)] as [string, number]));
             // Erstelle zusätzliches pfand-array für Artikel mit category "PFAND" (nur initial, da PFAND-Artikel statisch sind)
             this.globalService.setPfandArtikels(this.globalArtikels);
             this.artikelData = this.globalArtikels;
@@ -3020,6 +3025,15 @@ export class CustomerOrdersComponent implements OnInit, OnDestroy {
         this.removeFromOrder(index);
       }
     });
+  }
+
+  orgamaxStockLabel(item: any): string {
+    const stock = this.orgamaxStock.get(String(item?.article_number));
+    return stock === undefined ? '–' : stock.toLocaleString('de-DE', { maximumFractionDigits: 3 });
+  }
+
+  isOrgamaxStockNegative(item: any): boolean {
+    return (this.orgamaxStock.get(String(item?.article_number)) ?? 0) < 0;
   }
 
   private resolveArticleNotes(item: any): string {

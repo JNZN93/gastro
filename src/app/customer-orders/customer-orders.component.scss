@@ -960,10 +960,11 @@
   th:nth-child(3) { text-align: left; }   // Artikel
   th:nth-child(4) { text-align: left; }   // Art.-Nr.
   th:nth-child(5) { text-align: center; } // Menge
-  th:nth-child(6) { text-align: center; } // EK-Preis
-  th:nth-child(7) { text-align: center; } // Kundenpreis
-  th:nth-child(8) { text-align: center; }  // Gesamtpreis
-  th:nth-child(9) { text-align: center; } // Aktionen (Notiz + EAN)
+  th:nth-child(6) { text-align: center; } // Soll
+  th:nth-child(7) { text-align: center; } // EK-Preis
+  th:nth-child(8) { text-align: center; } // Preis Brutto
+  th:nth-child(9) { text-align: center; } // Gesamt Netto
+  th:nth-child(10) { text-align: center; } // Gesamt Brutto
 
   // Spezifische TD-Ausrichtung für bessere Bündigkeit
   td:nth-child(1) { text-align: center; } // Pos.
@@ -971,12 +972,13 @@
   td:nth-child(3) { text-align: left; }   // Artikel
   td:nth-child(4) { text-align: left; }   // Art.-Nr.
   td:nth-child(5) { text-align: center; } // Menge
-  td:nth-child(6) { text-align: center; } // EK-Preis
-  td:nth-child(7) { text-align: center; } // Kundenpreis
-  td:nth-child(8) { text-align: center; }  // Gesamtpreis
-  td:nth-child(9) { text-align: center; } // Gesamt Brutto
-  td:nth-child(10) { text-align: center; } // Artikel-Notiz
-  td:nth-child(11) { text-align: center; } // EAN
+  td:nth-child(6) { text-align: center; } // Soll
+  td:nth-child(7) { text-align: center; } // EK-Preis
+  td:nth-child(8) { text-align: center; } // Preis Brutto
+  td:nth-child(9) { text-align: center; } // Gesamt Netto
+  td:nth-child(10) { text-align: center; } // Gesamt Brutto
+  td:nth-child(11) { text-align: center; } // Artikel-Notiz
+  td:nth-child(12) { text-align: center; } // EAN
 
   td {
     padding: 3px 6px;
@@ -8793,4 +8795,10 @@
   }
 }
 
+// Soll-Bestand aus dem letzten orgaMAX-Export
+.stock {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 
+  &.negative { color: #b3261e; }
+}

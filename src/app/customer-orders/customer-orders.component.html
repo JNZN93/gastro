@@ -139,6 +139,7 @@
                   <th>Artikel</th>
                   <th>Art.-Nr.</th>
                   <th>Menge</th>
+                  <th title="Bestand laut letztem orgaMAX-Export">Soll</th>
                   <th>
                     EK-Preis (€)
                     <button type="button" 
@@ -235,6 +236,7 @@
                            (blur)="validateAndUpdateQuantity(item)"
                            (keydown)="onQuantityKeyDown($event, item, i)">
                   </td>
+                  <td class="stock" [class.negative]="isOrgamaxStockNegative(item)" title="Bestand laut letztem orgaMAX-Export">{{ orgamaxStockLabel(item) }}</td>
                   <td class="cost-price" 
                       [class.no-blur]="!isCostPriceBlurred"
                       [title]="'EK-Preis: €' + (item.cost_price || 0).toFixed(2)">€{{ (item.cost_price || 0).toFixed(2) }}</td>
@@ -292,7 +294,7 @@
               </tbody>
               <tfoot>
                 <tr class="order-total-row">
-                  <td colspan="12" class="totals-container-cell">
+                  <td colspan="13" class="totals-container-cell">
                     <div class="order-totals-wrapper">
                       <div class="order-total-box order-total-net">
                         <span class="total-label">Gesamt (Netto):</span>
@@ -602,7 +604,7 @@
               <div class="article-info">
                 <div class="article-details">
                   <h4 class="article-title" [ngClass]="getArticleTitleClass(artikel.article_text)">{{ artikel.article_text }}</h4>
-                  <p class="article-number">Art.-Nr: {{ artikel.article_number }}</p>
+                  <p class="article-number">Art.-Nr: {{ artikel.article_number }} · <span class="stock" [class.negative]="isOrgamaxStockNegative(artikel)" title="Bestand laut letztem orgaMAX-Export">Soll: {{ orgamaxStockLabel(artikel) }}</span></p>
                   <p class="article-price">
                     <span class="cost-price" 
                           [class.no-blur]="!isCostPriceBlurred"
@@ -754,7 +756,7 @@
                         @for (hint of pickingChangeHints(item); track $index) {
                           <span class="picking-change-hint" [attr.data-type]="hint.type">{{ hint.text }}</span>
                         }
-                        <small>{{ item.article_number }}</small>
+                        <small>{{ item.article_number }} · <b class="stock" [class.negative]="isOrgamaxStockNegative(item)">Soll: {{ orgamaxStockLabel(item) }}</b></small>
                       </div>
                       <div class="m-line-sum">€{{ (getItemPrice(item) * item.quantity).toFixed(2) }}</div>
                     </div>
@@ -886,7 +888,7 @@
                      (click)="onArticleClick(artikel)">
                   <div class="m-result-text">
                     <strong [ngClass]="getArticleTitleClass(artikel.article_text)">{{ artikel.article_text }}</strong>
-                    <span>{{ artikel.article_number }}</span>
+                    <span>{{ artikel.article_number }} · <b class="stock" [class.negative]="isOrgamaxStockNegative(artikel)">Soll: {{ orgamaxStockLabel(artikel) }}</b></span>
                     <span class="m-result-prices">
                       <em class="cost-price" [class.no-blur]="!isCostPriceBlurred">EK €{{ (artikel.cost_price || 0).toFixed(2) }}</em>
                       @if (artikel.use_offer_price && artikel.offer_price !== undefined) {
