@@ -4,12 +4,16 @@
     <header class="pm-hero" data-enter>
       <div class="pm-hero__text">
         <h1 class="pm-h1">Etiketten drucken</h1>
-        <p class="pm-lead">Artikel mit geändertem Verkaufspreis stehen automatisch auf der Druckliste. Weitere per Suche oder Barcode ergänzen.</p>
+        <p class="pm-lead">Neue Artikel und Artikel mit geändertem Verkaufspreis stehen automatisch auf der Druckliste. Weitere per Suche oder Barcode ergänzen.</p>
       </div>
       <dl class="pm-stats">
         <div class="pm-stat">
           <dt>Artikel gesamt</dt>
           <dd>{{ products.length }}</dd>
+        </div>
+        <div class="pm-stat">
+          <dt>Neu</dt>
+          <dd>{{ getNewProductCount() }}</dd>
         </div>
         <div class="pm-stat">
           <dt>Preis geändert</dt>
@@ -29,7 +33,7 @@
           <h2 id="lm-list-title" class="pm-h3">Druckliste</h2>
           <p class="lm-list__meta" role="status">
             @if (isLoadingPriceChangeQueue && selectedProducts.length === 0) {
-              Preisänderungen werden geprüft…
+              Druckliste wird geprüft…
             } @else if (selectedProducts.length === 0) {
               Keine Etiketten vorgemerkt.
             } @else {
@@ -70,7 +74,9 @@
                 <span class="pm-mono pm-muted">{{ product.article_number }}</span>
               </div>
               <div class="lm-item__status">
-                @if (product.price_change_pending) {
+                @if (isNewProduct(product)) {
+                  <span class="pm-chip pm-chip--ok">Neu</span>
+                } @else if (product.price_change_pending) {
                   <span class="pm-chip pm-chip--todo">Preis geändert</span>
                 }
                 @if (product.has_active_offer && product.use_offer_price) {

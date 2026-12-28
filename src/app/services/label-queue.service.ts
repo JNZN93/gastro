@@ -6,7 +6,7 @@ import { environment } from '../../environments/environment';
 import { GlobalService } from '../global.service';
 import { readStoredRole } from '../pwa/session-role';
 
-/** Anzahl der Artikel, deren Etikett wegen einer Preisänderung neu gedruckt werden muss. */
+/** Anzahl der Artikel, deren Etikett gedruckt werden muss: neu angelegt oder Preis geändert. */
 @Injectable({ providedIn: 'root' })
 export class LabelQueueService {
   readonly count = signal(0);

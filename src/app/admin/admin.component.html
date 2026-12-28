@@ -91,7 +91,7 @@
         </div>
         <span>Etikettendruck</span>
         @if (labelQueue.count() > 0) {
-          <span class="action-badge" [attr.aria-label]="labelQueue.count() + ' Artikel mit geändertem Preis'">{{ labelQueue.count() > 99 ? '99+' : labelQueue.count() }}</span>
+          <span class="action-badge" [attr.aria-label]="labelQueue.count() + ' Etiketten zu drucken'">{{ labelQueue.count() > 99 ? '99+' : labelQueue.count() }}</span>
         }
       </button>
 

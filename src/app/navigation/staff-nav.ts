@@ -7,7 +7,7 @@ export interface StaffNavItem {
   group: StaffNavGroupId;
   roles: StaffRole[];
   exact?: boolean;
-  /** Zähler am Eintrag: Etiketten mit geändertem Preis */
+  /** Zähler am Eintrag: offene Etiketten (neue Artikel und Preisänderungen) */
   badge?: 'labelQueue';
 }
 

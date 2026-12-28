@@ -35,7 +35,7 @@ interface Product {
   use_offer_price?: boolean;
   has_active_offer?: boolean;
   price_change_pending?: boolean;
-  label_printed_sale_price?: number;
+  label_printed_sale_price?: number | null;
 }
 
 @Component({
@@ -310,7 +310,7 @@ export class LabelManagementComponent implements OnInit {
       },
       error: (error) => {
         console.error('Fehler beim Laden der Preisänderungs-Druckliste:', error);
-        this.priceChangeQueueError = 'Preisänderungen konnten nicht geladen werden. Bitte die Seite neu laden.';
+        this.priceChangeQueueError = 'Neue Artikel und Preisänderungen konnten nicht geladen werden. Bitte die Seite neu laden.';
         this.isLoadingPriceChangeQueue = false;
       },
     });
@@ -509,7 +509,7 @@ export class LabelManagementComponent implements OnInit {
     const dialogRef = this.dialog.open(MyDialogComponent, {
       data: {
         title: 'Druckliste leeren',
-        message: 'Alle Etiketten von der Druckliste entfernen? Artikel mit geändertem Preis erscheinen beim nächsten Öffnen wieder.',
+        message: 'Alle Etiketten von der Druckliste entfernen? Neue Artikel und Artikel mit geändertem Preis erscheinen beim nächsten Öffnen wieder.',
         isConfirmation: true,
         confirmLabel: 'Leeren',
         cancelLabel: 'Abbrechen'
@@ -571,8 +571,17 @@ export class LabelManagementComponent implements OnInit {
     return uniqueIds.size;
   }
 
+  /** Neu = auf der Druckliste und noch nie ein Etikett gedruckt. */
+  isNewProduct(product: Product): boolean {
+    return !!product.price_change_pending && product.label_printed_sale_price == null;
+  }
+
+  getNewProductCount(): number {
+    return this.selectedProducts.filter((p) => this.isNewProduct(p)).length;
+  }
+
   getPriceChangeCount(): number {
-    return this.selectedProducts.filter((p) => p.price_change_pending).length;
+    return this.selectedProducts.filter((p) => p.price_change_pending && !this.isNewProduct(p)).length;
   }
 
   toggleCart(): void {
