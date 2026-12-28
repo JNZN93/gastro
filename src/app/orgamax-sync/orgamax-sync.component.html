@@ -48,6 +48,7 @@
           <ng-container *ngIf="run.result as r">
             <p>
               {{ r.newProducts }} neu, {{ r.updatedProducts }} geändert, {{ r.unchangedProducts }} unverändert,
+              {{ r.stockChanges ?? 0 }} neue Bestände,
               {{ r.missingProducts ?? 0 }} fehlen, {{ r.deactivatedProducts }} deaktiviert, {{ r.errors }} nicht lesbar
             </p>
             <p *ngIf="r.wouldHold?.length">Im Betrieb würde dieser Abgleich anhalten: {{ r.wouldHold?.join('. ') }}.</p>
@@ -58,6 +59,7 @@
             <ng-container *ngIf="r.details as d">
               <ng-container *ngTemplateOutlet="list; context: { title: 'Fehlende Artikel', items: d.missing, total: r.missingProducts }"></ng-container>
               <ng-container *ngTemplateOutlet="list; context: { title: 'Geänderte Preise', items: d.priceChanges, total: r.priceChanges }"></ng-container>
+              <ng-container *ngTemplateOutlet="list; context: { title: 'Geänderte Bestände', items: d.stockChanges, total: r.stockChanges }"></ng-container>
               <ng-container *ngTemplateOutlet="list; context: { title: 'Neue Artikel', items: d.created, total: r.newProducts }"></ng-container>
               <ng-container *ngTemplateOutlet="list; context: { title: 'Nicht lesbar', items: d.unreadable, total: r.errors }"></ng-container>
               <ng-container *ngTemplateOutlet="list; context: { title: 'EAN gehört schon zu einem anderen Artikel oder ist zu lang', items: d.eanConflicts, total: r.eanConflicts }"></ng-container>
@@ -77,6 +79,9 @@
         <strong>{{ item.articleNumber || 'ohne Nummer' }}</strong> {{ item.text }} {{ item.reason }} {{ item.ean }}
         <span *ngIf="item.to !== undefined">
           {{ item.from === null ? '–' : (item.from | number: '1.2-2') }} € → {{ item.to === null ? '–' : (item.to | number: '1.2-2') }} €
+        </span>
+        <span *ngIf="item.stockTo !== undefined">
+          {{ item.stockFrom === null ? '–' : (item.stockFrom | number: '1.0-3') }} → {{ item.stockTo | number: '1.0-3' }}
         </span>
       </li>
     </ul>
