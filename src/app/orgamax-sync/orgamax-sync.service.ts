@@ -9,6 +9,8 @@ export interface SyncArticle {
   price?: number | null;
   from?: number | null;
   to?: number | null;
+  stockFrom?: number | null;
+  stockTo?: number;
   reason?: string;
   ean?: string;
 }
@@ -21,6 +23,7 @@ export interface SyncReport {
   deactivatedProducts: number;
   missingProducts?: number;
   priceChanges?: number;
+  stockChanges?: number;
   eanConflicts: number;
   errors: number;
   preview?: boolean;
@@ -29,6 +32,7 @@ export interface SyncReport {
   details?: {
     created: SyncArticle[];
     priceChanges: SyncArticle[];
+    stockChanges?: SyncArticle[];
     missing: SyncArticle[];
     unreadable: SyncArticle[];
     eanConflicts: SyncArticle[];
