@@ -25,7 +25,7 @@
         </div>
       </ng-container>
       <ng-template #noKey>
-        <p>Es gibt noch keinen Schlüssel. Das Abgleichprogramm braucht ihn, um Artikel zu senden.</p>
+        <p>Es gibt noch keinen Schlüssel. Das Abgleichprogramm braucht ihn, um Artikel und Kunden zu senden.</p>
         <button type="button" class="primary" [disabled]="busy" (click)="createKey()">Schlüssel erstellen</button>
       </ng-template>
       <div class="notice" *ngIf="newKey">
@@ -40,23 +40,34 @@
       <article class="run" *ngFor="let run of s.runs">
         <button type="button" class="run-head" (click)="toggle(run)" [attr.aria-expanded]="openRunId === run.id">
           <span>{{ run.createdAt | date: 'dd.MM.yyyy HH:mm' }}</span>
+          <span>{{ run.type === 'customers' ? 'Kunden' : 'Artikel' }}</span>
           <span>{{ run.source === 'automatic' ? 'Automatisch' : 'Hochgeladen' }}</span>
           <span class="badge" [ngClass]="run.status">{{ statusLabel(run) }}</span>
         </button>
         <div class="run-body" *ngIf="openRunId === run.id">
           <p *ngIf="run.message">{{ run.message }}</p>
           <ng-container *ngIf="run.result as r">
-            <p>
+            <p *ngIf="run.type !== 'customers'">
               {{ r.newProducts }} neu, {{ r.updatedProducts }} geändert, {{ r.unchangedProducts }} unverändert,
               {{ r.stockChanges ?? 0 }} neue Bestände,
               <ng-container *ngIf="r.countRequests">{{ r.countRequests }} im Minus zum Zählen vorgemerkt,</ng-container>
               {{ r.missingProducts ?? 0 }} fehlen, {{ r.deactivatedProducts }} deaktiviert, {{ r.errors }} nicht lesbar
+            </p>
+            <p *ngIf="run.type === 'customers'">
+              {{ r.newCustomers }} neu, {{ r.updatedCustomers }} geändert, {{ r.unchangedCustomers }} unverändert,
+              {{ r.missingCustomers }} fehlen, {{ r.deactivatedCustomers }} deaktiviert, {{ r.errors }} nicht lesbar
             </p>
             <p *ngIf="r.wouldHold?.length">Im Betrieb würde dieser Abgleich anhalten: {{ r.wouldHold?.join('. ') }}.</p>
             <div class="actions" *ngIf="run.status === 'needs_approval'">
               <button type="button" class="primary" [disabled]="busy" (click)="approve(run)">Übernehmen</button>
               <button type="button" [disabled]="busy" (click)="reject(run)">Verwerfen</button>
             </div>
+            <ng-container *ngIf="r.customers as c">
+              <ng-container *ngTemplateOutlet="customerList; context: { title: 'Fehlende Kunden', items: c.missing, total: r.missingCustomers }"></ng-container>
+              <ng-container *ngTemplateOutlet="customerList; context: { title: 'Geänderte Kunden', items: c.updated, total: r.updatedCustomers }"></ng-container>
+              <ng-container *ngTemplateOutlet="customerList; context: { title: 'Neue Kunden', items: c.created, total: r.newCustomers }"></ng-container>
+              <ng-container *ngTemplateOutlet="customerList; context: { title: 'Nicht lesbar', items: c.unreadable, total: r.errors }"></ng-container>
+            </ng-container>
             <ng-container *ngIf="r.details as d">
               <ng-container *ngTemplateOutlet="list; context: { title: 'Fehlende Artikel', items: d.missing, total: r.missingProducts }"></ng-container>
               <ng-container *ngTemplateOutlet="list; context: { title: 'Geänderte Preise', items: d.priceChanges, total: r.priceChanges }"></ng-container>
@@ -84,6 +95,19 @@
         <span *ngIf="item.stockTo !== undefined">
           {{ item.stockFrom === null ? '–' : (item.stockFrom | number: '1.0-3') }} → {{ item.stockTo | number: '1.0-3' }}
         </span>
+      </li>
+    </ul>
+    <p class="muted" *ngIf="total > items.length">Gezeigt werden die ersten {{ items.length }}.</p>
+  </details>
+</ng-template>
+
+<ng-template #customerList let-title="title" let-items="items" let-total="total">
+  <details *ngIf="items?.length">
+    <summary>{{ title }} ({{ total }})</summary>
+    <ul>
+      <li *ngFor="let item of items">
+        <strong>{{ item.number || 'ohne Nummer' }}</strong> {{ item.text }} {{ item.reason }}
+        <div *ngFor="let change of item.changes">{{ change.field }}: {{ change.from || '–' }} → {{ change.to || '–' }}</div>
       </li>
     </ul>
     <p class="muted" *ngIf="total > items.length">Gezeigt werden die ersten {{ items.length }}.</p>

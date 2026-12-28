@@ -50,8 +50,10 @@ export class OrgamaxSyncComponent implements OnInit {
   }
 
   approve(run: SyncRun): void {
-    const missing = run.result?.missingProducts ?? 0;
-    if (!confirm(`Änderungen übernehmen? ${missing} fehlende Artikel werden deaktiviert.`)) return;
+    const missing = run.type === 'customers'
+      ? `${run.result?.missingCustomers ?? 0} fehlende Kunden`
+      : `${run.result?.missingProducts ?? 0} fehlende Artikel`;
+    if (!confirm(`Änderungen übernehmen? ${missing} werden deaktiviert.`)) return;
     this.run(this.sync.approve(run.id));
   }
 
