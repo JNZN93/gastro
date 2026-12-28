@@ -49,6 +49,7 @@
             <p>
               {{ r.newProducts }} neu, {{ r.updatedProducts }} geändert, {{ r.unchangedProducts }} unverändert,
               {{ r.stockChanges ?? 0 }} neue Bestände,
+              <ng-container *ngIf="r.countRequests">{{ r.countRequests }} im Minus zum Zählen vorgemerkt,</ng-container>
               {{ r.missingProducts ?? 0 }} fehlen, {{ r.deactivatedProducts }} deaktiviert, {{ r.errors }} nicht lesbar
             </p>
             <p *ngIf="r.wouldHold?.length">Im Betrieb würde dieser Abgleich anhalten: {{ r.wouldHold?.join('. ') }}.</p>
