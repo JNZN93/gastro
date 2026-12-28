@@ -24,6 +24,7 @@ export interface SyncReport {
   missingProducts?: number;
   priceChanges?: number;
   stockChanges?: number;
+  countRequests?: number;
   eanConflicts: number;
   errors: number;
   preview?: boolean;
