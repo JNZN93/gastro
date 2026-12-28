@@ -22,7 +22,6 @@ interface Product {
   price?: number;
   sale_price?: number;
   tax_code?: number;
-  isExpanded?: boolean;
 
   // Neue Angebotsfelder
   offer_name?: string;
@@ -44,7 +43,8 @@ interface Product {
   standalone: true,
   imports: [CommonModule, FormsModule, HttpClientModule, MatDialogModule, ZXingScannerModule],
   templateUrl: './label-management.component.html',
-  styleUrls: ['./label-management.component.scss']
+  // Gleiches Design wie die Produktverwaltung, eigene Regeln danach
+  styleUrls: ['../product-management/product-management.component.scss', './label-management.component.scss']
 })
 export class LabelManagementComponent implements OnInit {
   @ViewChild(ZXingScannerComponent) scanner!: ZXingScannerComponent;
@@ -80,7 +80,6 @@ export class LabelManagementComponent implements OnInit {
   activeOffers: OfferWithProducts[] = [];
   isLoadingOffers: boolean = false;
   isLoadingPriceChangeQueue: boolean = false;
-  pendingPriceChangeQueueCount: number = 0;
   priceChangeQueueError: string | null = null;
 
   constructor(private http: HttpClient, private router: Router, private dialog: MatDialog, private offersService: OffersService) {}
@@ -89,10 +88,6 @@ export class LabelManagementComponent implements OnInit {
     this.loadProducts();
     this.loadCartFromLocalStorage();
     this.loadActiveOffers();
-  }
-
-  historyBack(): void {
-    window.history.back();
   }
 
   loadProducts(): void {
@@ -248,7 +243,6 @@ export class LabelManagementComponent implements OnInit {
 
         return {
           ...fresh,
-          isExpanded: selected.isExpanded,
           price_change_pending: selected.price_change_pending,
         };
       })
@@ -269,14 +263,22 @@ export class LabelManagementComponent implements OnInit {
       { headers: this.getAuthHeaders() }
     ).subscribe({
       next: (queue) => {
-        this.pendingPriceChangeQueueCount = queue.length;
-        const queueIds = new Set(
-          queue.map((product) => this.normalizeProductId(product.id)).filter((id): id is number => id !== null)
-        );
+        const queueById = new Map(queue.map((product) => [this.normalizeProductId(product.id), product]));
 
+        // Die Produktliste kann aus dem Cache kommen. Für den Druck zählt der Preis
+        // aus der Druckliste, die immer direkt aus der Datenbank gelesen wird.
+        const applyQueuedPrice = (product: Product) => {
+          const queued = queueById.get(this.normalizeProductId(product.id));
+          if (queued) {
+            product.sale_price = queued.sale_price;
+            product.label_printed_sale_price = queued.label_printed_sale_price;
+          }
+          return !!queued;
+        };
+
+        this.products.forEach(applyQueuedPrice);
         this.selectedProducts.forEach((product) => {
-          const productId = this.normalizeProductId(product.id);
-          product.price_change_pending = productId !== null && queueIds.has(productId);
+          product.price_change_pending = applyQueuedPrice(product);
         });
 
         queue.forEach((queuedProduct) => {
@@ -308,8 +310,7 @@ export class LabelManagementComponent implements OnInit {
       },
       error: (error) => {
         console.error('Fehler beim Laden der Preisänderungs-Druckliste:', error);
-        this.pendingPriceChangeQueueCount = 0;
-        this.priceChangeQueueError = 'Preisänderungs-Liste konnte nicht geladen werden. Bitte Backend neu starten und Seite neu laden.';
+        this.priceChangeQueueError = 'Preisänderungen konnten nicht geladen werden. Bitte die Seite neu laden.';
         this.isLoadingPriceChangeQueue = false;
       },
     });
@@ -337,7 +338,6 @@ export class LabelManagementComponent implements OnInit {
     ).subscribe({
       next: () => {
         this.selectedProducts = [];
-        this.pendingPriceChangeQueueCount = 0;
         this.saveCartToLocalStorage();
       },
       error: (error) => {
@@ -507,8 +507,8 @@ export class LabelManagementComponent implements OnInit {
   clearCart(): void {
     const dialogRef = this.dialog.open(MyDialogComponent, {
       data: {
-        title: 'Warenkorb leeren',
-        message: 'Sind Sie sicher, dass Sie den Warenkorb leeren möchten? Diese Aktion kann nicht rückgängig gemacht werden.',
+        title: 'Druckliste leeren',
+        message: 'Alle Etiketten von der Druckliste entfernen? Artikel mit geändertem Preis erscheinen beim nächsten Öffnen wieder.',
         isConfirmation: true,
         confirmLabel: 'Leeren',
         cancelLabel: 'Abbrechen'
@@ -874,16 +874,18 @@ export class LabelManagementComponent implements OnInit {
     this.confirmLabelsPrintedAfterPrint();
   }
 
-  formatProductName(product: Product): string {
-    // Format: "brand product_name article_number"
-    const name = product.article_text;
-    const articleNumber = product.article_number;
-    
-    return `${name} ${articleNumber}`;
+  // orgaMAX liefert geschützte Leerzeichen, damit bricht der Name mitten im Wort um
+  displayName(product: Product): string {
+    return product.article_text.replace(/\u00a0/g, ' ');
   }
 
-  trackByProductId(index: number, product: Product): number {
-    return product.id;
+  // Dezimalwerte kommen je nach Spalte als Zahl oder Text aus der API
+  formatPrice(value: number | string | null | undefined): string {
+    const price = Number(value);
+    if (value === null || value === undefined || value === '' || Number.isNaN(price)) {
+      return '–';
+    }
+    return `${price.toFixed(2).replace('.', ',')} €`;
   }
 
   isProductSelected(product: Product): boolean {
@@ -916,10 +918,6 @@ export class LabelManagementComponent implements OnInit {
     } else {
       return `Hinzugefügt (${count})`;
     }
-  }
-
-  toggleProductExpansion(product: Product): void {
-    product.isExpanded = !product.isExpanded;
   }
 
   openBarcodeScanner(): void {

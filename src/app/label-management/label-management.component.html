@@ -1,201 +1,226 @@
-<div class="label-management">
-    <!-- Back Button Section -->
-    <div class="back-button-section">
-        <button class="back-btn" (click)="historyBack()">
-            <svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-            </svg>
-            Zurück
+<div class="pm lm">
+  <div class="pm-wrap">
+
+    <header class="pm-hero" data-enter>
+      <div class="pm-hero__text">
+        <h1 class="pm-h1">Etiketten drucken</h1>
+        <p class="pm-lead">Artikel mit geändertem Verkaufspreis stehen automatisch auf der Druckliste. Weitere per Suche oder Barcode ergänzen.</p>
+      </div>
+      <dl class="pm-stats">
+        <div class="pm-stat">
+          <dt>Artikel gesamt</dt>
+          <dd>{{ products.length }}</dd>
+        </div>
+        <div class="pm-stat">
+          <dt>Preis geändert</dt>
+          <dd>{{ getPriceChangeCount() }}</dd>
+        </div>
+      </dl>
+    </header>
+
+    @if (priceChangeQueueError) {
+      <p class="lm-error" role="alert">{{ priceChangeQueueError }}</p>
+    }
+
+    <!-- Druckliste -->
+    <section class="pm-tool lm-list" aria-labelledby="lm-list-title">
+      <div class="lm-list__head">
+        <div class="lm-list__title">
+          <h2 id="lm-list-title" class="pm-h3">Druckliste</h2>
+          <p class="lm-list__meta" role="status">
+            @if (isLoadingPriceChangeQueue && selectedProducts.length === 0) {
+              Preisänderungen werden geprüft…
+            } @else if (selectedProducts.length === 0) {
+              Keine Etiketten vorgemerkt.
+            } @else {
+              {{ selectedProducts.length }} {{ selectedProducts.length === 1 ? 'Etikett' : 'Etiketten' }}
+              @if (getUniqueProductCount() !== selectedProducts.length) { für {{ getUniqueProductCount() }} Artikel }
+            }
+          </p>
+        </div>
+
+        @if (selectedProducts.length > 0) {
+          <div class="pm-btn-row lm-list__actions">
+            <button type="button" class="pm-btn pm-btn--primary" (click)="generatePdf()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 9V4h10v5M7 17H5a1 1 0 01-1-1v-6a1 1 0 011-1h14a1 1 0 011 1v6a1 1 0 01-1 1h-2M7 14h10v6H7z"/>
+              </svg>
+              Etiketten drucken
+            </button>
+            <button type="button" class="pm-btn pm-btn--secondary" (click)="generateFullPagePdf()">DIN A4 drucken</button>
+            <button type="button" class="pm-btn pm-btn--secondary pm-btn--quiet" (click)="clearCart()">Liste leeren</button>
+          </div>
+        }
+      </div>
+
+      @if (selectedProducts.length > 0) {
+        <button type="button" class="lm-toggle" (click)="toggleCart()"
+                [attr.aria-expanded]="isCartExpanded" aria-controls="lm-list-items">
+          {{ isCartExpanded ? 'Artikel ausblenden' : 'Artikel anzeigen' }}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true" [class.is-open]="isCartExpanded">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 9l6 6 6-6"/>
+          </svg>
         </button>
-    </div>
 
-    <div class="container">
-        <div class="header-section">
-            
-            <!-- Search Section -->
-            <div class="search-container">
-                <div class="search-input-wrapper">
-                    <i class="bi bi-search"></i>
-                    <input type="text" 
-                           class="search-input" 
-                           [(ngModel)]="searchTerm"
-                           (ngModelChange)="filterProducts()"
-                           placeholder="Artikel nach Nummer, Name oder EAN suchen...">
-                    <button type="button" 
-                            class="clear-search-btn" 
-                            (click)="clearSearch()"
-                            *ngIf="searchTerm.length > 0">
-                        <i class="bi bi-x"></i>
-                    </button>
-                </div>
-                <button type="button" class="btn btn-outline-primary barcode-btn" (click)="openBarcodeScanner()">
-                    <i class="bi bi-upc-scan"></i>
-                    <span class="btn-text-desktop">Barcode scannen</span>
-                    <span class="btn-text-mobile">Scanner</span>
-                </button>
-            </div>
-            
-            <div class="price-change-error" *ngIf="priceChangeQueueError">
-                <i class="bi bi-exclamation-triangle-fill"></i>
-                <span>{{ priceChangeQueueError }}</span>
-            </div>
+        <ul id="lm-list-items" class="lm-items" [hidden]="!isCartExpanded">
+          @for (product of selectedProducts; track $index) {
+            <li class="lm-item">
+              <div class="lm-item__text">
+                <span class="pm-name">{{ displayName(product) }}</span>
+                <span class="pm-mono pm-muted">{{ product.article_number }}</span>
+              </div>
+              <div class="lm-item__status">
+                @if (product.price_change_pending) {
+                  <span class="pm-chip pm-chip--todo">Preis geändert</span>
+                }
+                @if (product.has_active_offer && product.use_offer_price) {
+                  <span class="pm-chip pm-chip--ok">Angebot</span>
+                }
+              </div>
+              <div class="lm-price">
+                @if (product.has_active_offer && product.use_offer_price && product.offer_price) {
+                  <s><span class="pm-visually-hidden">Normalpreis </span>{{ formatPrice(product.sale_price) }}</s>
+                  <strong>{{ formatPrice(product.offer_price) }}</strong>
+                } @else {
+                  @if (product.price_change_pending && product.label_printed_sale_price) {
+                    <s><span class="pm-visually-hidden">Bisher </span>{{ formatPrice(product.label_printed_sale_price) }}</s>
+                  }
+                  <strong>{{ formatPrice(product.sale_price) }}</strong>
+                }
+              </div>
+              <button type="button" class="pm-icon-btn" (click)="removeFromCart(product.id)"
+                      [attr.aria-label]="product.article_text + ' von der Druckliste entfernen'">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
 
-            <div class="price-change-notice" *ngIf="pendingPriceChangeQueueCount > 0 || getPriceChangeCount() > 0">
-                <i class="bi bi-arrow-repeat"></i>
-                <span>{{ pendingPriceChangeQueueCount || getPriceChangeCount() }} Artikel mit geändertem Verkaufspreis – automatisch zum Druck vorgemerkt</span>
-            </div>
+    <!-- Artikel suchen und hinzufügen -->
+    <section class="pm-tool" aria-labelledby="lm-articles-title">
+      <h2 id="lm-articles-title" class="pm-visually-hidden">Artikel hinzufügen</h2>
 
-            <!-- Cart Section -->
-            <div class="cart-section" *ngIf="selectedProducts.length > 0">
-                <div class="cart-header">
-                    <div class="cart-title-container">
-                        <h4>Etiketten ({{ selectedProducts.length }} Artikel, {{ getUniqueProductCount() }} verschiedene)</h4>
-                        <button type="button" class="btn btn-link cart-toggle-btn" (click)="toggleCart()">
-                            <i class="bi" [class.bi-chevron-up]="isCartExpanded" [class.bi-chevron-down]="!isCartExpanded"></i>
-                        </button>
-                    </div>
-                    <div class="cart-actions">
-                        <button type="button" class="btn btn-success" (click)="generatePdf()">
-                            <i class="bi bi-file-earmark-pdf"></i>
-                            <span class="btn-text-desktop">PDF generieren</span>
-                            <span class="btn-text-mobile">Standard</span>
-                        </button>
-                        <button type="button" class="btn btn-primary" (click)="generateFullPagePdf()">
-                            <i class="bi bi-file-earmark-pdf"></i>
-                            <span class="btn-text-desktop">DIN A4 PDF</span>
-                            <span class="btn-text-mobile">DIN A4</span>
-                        </button>
-                        <button type="button" class="btn btn-danger" (click)="clearCart()">
-                            <i class="bi bi-trash"></i>
-                                    <span class="btn-text-desktop">Warenkorb leeren</span>
-        <span class="btn-text-mobile">Leeren</span>
-                        </button>
-                    </div>
-                </div>
-                
-                <div class="cart-items" *ngIf="isCartExpanded">
-                    <div *ngFor="let product of selectedProducts; trackBy: trackByProductId" class="cart-item" [class.has-offer]="product.has_active_offer">
-                        <div class="cart-item-content">
-                            <div class="cart-item-main">
-                                <div class="cart-item-name"
-                                     [class.expanded]="product.isExpanded"
-                                     (click)="toggleProductExpansion(product)">
-                                    <span class="product-name">{{ formatProductName(product) }}</span>
-                                    <span class="cart-offer-badge" *ngIf="product.has_active_offer && product.use_offer_price">
-                                        <i class="bi bi-tag-fill"></i>
-                                        Angebot
-                                    </span>
-                                    <span class="cart-price-change-badge" *ngIf="product.price_change_pending">
-                                        <i class="bi bi-arrow-repeat"></i>
-                                        Preis geändert
-                                    </span>
-                                    <i class="bi expand-icon"
-                                       [class.bi-chevron-down]="!product.isExpanded"
-                                       [class.bi-chevron-up]="product.isExpanded"></i>
-                                </div>
-                                <div class="cart-item-details" *ngIf="product.isExpanded">
-                                    <span class="cart-item-number">{{ product.article_number }}</span>
-                                    <span class="cart-item-ean" *ngIf="product.ean">EAN: {{ product.ean }}</span>
-                                    <div class="cart-offer-price-info" *ngIf="product.has_active_offer && product.use_offer_price">
-                                        <small class="text-muted">
-                                            <s *ngIf="product.sale_price">€ {{ product.sale_price.toFixed(2).replace('.', ',') }}</s>
-                                            <strong class="text-success ms-2" *ngIf="product.offer_price">€ {{ product.offer_price.toFixed(2).replace('.', ',') }}</strong>
-                                        </small>
-                                    </div>
-                                </div>
-                            </div>
-                            <button type="button" class="btn btn-sm btn-outline-danger remove-btn" (click)="removeFromCart(product.id)">
-                                <i class="bi bi-x"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+      <div class="pm-toolbar lm-toolbar">
+        <div class="pm-search">
+          <label for="lm-search-input" class="pm-label">Artikel suchen</label>
+          <div class="pm-search__field">
+            <svg class="pm-search__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+            <input id="lm-search-input" type="text" class="pm-input search-input" [(ngModel)]="searchTerm"
+                   (ngModelChange)="filterProducts()" placeholder="Name, Art.-Nr. oder EAN" autocomplete="off">
+            @if (searchTerm) {
+              <button type="button" class="pm-icon-btn pm-search__clear" (click)="clearSearch()" aria-label="Suche leeren">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+              </button>
+            }
+          </div>
         </div>
 
-        <!-- Loading Spinner -->
-        <div *ngIf="isLoading" class="loading-container">
-            <div class="spinner-border" role="status">
-                <span class="visually-hidden">Lädt...</span>
-            </div>
-            <p>Produkte werden geladen...</p>
-        </div>
+        <button type="button" class="pm-btn pm-btn--secondary pm-scan-btn" (click)="openBarcodeScanner()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/>
+          </svg>
+          Barcode scannen
+        </button>
+      </div>
 
-        <!-- Products Table -->
-        <div class="table-responsive" *ngIf="!isLoading">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Artikelnummer</th>
-                        <th>Artikelname</th>
-                        <th>Aktionen</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr *ngFor="let product of filteredProducts; trackBy: trackByProductId" [class.has-offer]="product.has_active_offer">
-                        <td>
-                            <div class="article-number-container">
-                                {{ product.article_number }}
-                                <span class="offer-badge" *ngIf="product.has_active_offer && product.use_offer_price">
-                                    <i class="bi bi-tag-fill"></i>
-                                    Angebot
-                                </span>
-                            </div>
-                        </td>
-                        <td class="article-name-cell">
-                            <div class="article-name-container">
-                                {{ product.article_text }}
-                                <div class="offer-price-info" *ngIf="product.has_active_offer && product.use_offer_price">
-                                    <small class="text-muted">
-                                        <s *ngIf="product.sale_price">€ {{ product.sale_price.toFixed(2).replace('.', ',') }}</s>
-                                        <strong class="text-success ms-2" *ngIf="product.offer_price">€ {{ product.offer_price.toFixed(2).replace('.', ',') }}</strong>
-                                    </small>
-                                </div>
-                            </div>
-                        </td>
-                        <td>
-                            <div class="action-container">
-                                <button type="button"
-                                        class="add-to-cart-btn-direct"
-                                        (click)="addToCart(product)"
-                                        [class.added-to-cart]="isProductSelected(product)">
-                                    <i class="bi bi-cart-plus"></i>
-                                    <span class="btn-text-desktop">{{ getAddToCartButtonText(product) }}</span>
-                                    <span class="btn-text-mobile">{{ getProductCount(product) > 0 ? '(' + getProductCount(product) + ')' : '' }}</span>
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                </tbody>
+      @if (isLoading) {
+        <p class="pm-result" role="status">Artikel werden geladen…</p>
+      } @else {
+        <p class="pm-result" role="status">
+          <strong>{{ filteredProducts.length }}</strong> von {{ products.length }} Artikeln
+          @if (searchTerm.trim()) { zu „{{ searchTerm.trim() }}“ }
+        </p>
+
+        @if (filteredProducts.length === 0) {
+          <div class="pm-empty">
+            <div class="pm-empty__text">
+              <h3 class="pm-h3">Kein Artikel gefunden</h3>
+              <p>Prüfen Sie die Schreibweise oder suchen Sie nach der Artikelnummer.</p>
+            </div>
+            @if (searchTerm) {
+              <div class="pm-btn-row">
+                <button type="button" class="pm-btn pm-btn--secondary" (click)="clearSearch()">Suche leeren</button>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="pm-table-frame lm-table-frame">
+            <table class="pm-table lm-table">
+              <thead>
+                <tr>
+                  <th scope="col">Artikel</th>
+                  <th scope="col">EAN</th>
+                  <th scope="col" class="lm-col-price">VK-Preis</th>
+                  <th scope="col" class="col-actions">Druckliste</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (product of filteredProducts; track product.id) {
+                  <tr>
+                    <td class="lm-col-name">
+                      <span class="pm-name">{{ displayName(product) }}</span>
+                      <span class="pm-mono pm-muted">{{ product.article_number }}</span>
+                    </td>
+                    <td class="pm-mono lm-col-ean">{{ product.ean || '–' }}</td>
+                    <td class="lm-col-price">
+                      <div class="lm-price">
+                        @if (product.has_active_offer && product.use_offer_price && product.offer_price) {
+                          <s><span class="pm-visually-hidden">Normalpreis </span>{{ formatPrice(product.sale_price) }}</s>
+                          <strong>{{ formatPrice(product.offer_price) }}</strong>
+                          <span class="pm-chip pm-chip--ok">Angebot</span>
+                        } @else {
+                          <strong>{{ formatPrice(product.sale_price) }}</strong>
+                        }
+                      </div>
+                    </td>
+                    <td class="col-actions">
+                      <button type="button" class="pm-btn pm-btn--secondary pm-btn--sm lm-add"
+                              [class.is-added]="isProductSelected(product)" (click)="addToCart(product)"
+                              [attr.aria-label]="product.article_text + ': ' + getAddToCartButtonText(product)">
+                        {{ getAddToCartButtonText(product) }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
             </table>
-            
-            <!-- No Results Message -->
-            <div *ngIf="filteredProducts.length === 0 && !isLoading" class="no-results">
-                <p>Keine Produkte gefunden.</p>
-            </div>
-        </div>
-    </div>
+          </div>
+        }
+      }
+    </section>
+  </div>
 
-    <!-- Barcode Scanner Modal -->
-    <div *ngIf="isScanning" class="scanner-modal">
-        <div class="scanner-overlay" (click)="stopScanner()"></div>
-        <div class="scanner-container">
-            <div class="scanner-header">
-                <h3>Barcode Scanner</h3>
-                <button type="button" class="btn btn-sm btn-outline-secondary" (click)="stopScanner()">
-                    <i class="bi bi-x"></i>
-                </button>
-            </div>
-            <div class="scanner-content">
-                <zxing-scanner #scanner
-                    [device]="selectedDevice"
-                    [videoConstraints]="videoConstraints"
-                    [tryHarder]="true"
-                    [formats]="formatsEnabled"
-                    [torch]="true"
-                    (scanSuccess)="onCodeResult($event)">
-                </zxing-scanner>
-            </div>
+  <!-- Barcode-Scanner -->
+  @if (isScanning) {
+    <div class="scanner-modal" (click)="stopScanner()">
+      <div class="scanner-content" role="dialog" aria-modal="true" aria-labelledby="lm-scanner-title" (click)="$event.stopPropagation()">
+        <div class="scanner-header">
+          <h3 id="lm-scanner-title">Barcode scannen</h3>
+          <button type="button" class="close-scanner" (click)="stopScanner()" aria-label="Scanner schließen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
         </div>
+        <div class="scanner-wrapper">
+          <zxing-scanner #scanner
+            [device]="selectedDevice"
+            [videoConstraints]="videoConstraints"
+            [tryHarder]="true"
+            [formats]="formatsEnabled"
+            [torch]="true"
+            (scanSuccess)="onCodeResult($event)">
+          </zxing-scanner>
+        </div>
+      </div>
     </div>
+  }
 </div>
