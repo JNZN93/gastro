@@ -15,7 +15,24 @@ export interface SyncArticle {
   ean?: string;
 }
 
-export interface SyncReport {
+export interface SyncCustomer {
+  number: string;
+  text?: string;
+  reason?: string;
+  changes?: { field: string; from: string; to: string }[];
+}
+
+/** Bericht eines Kundenabgleichs */
+export interface CustomerReport {
+  newCustomers: number;
+  updatedCustomers: number;
+  unchangedCustomers: number;
+  deactivatedCustomers: number;
+  missingCustomers: number;
+  customers?: { created: SyncCustomer[]; updated: SyncCustomer[]; missing: SyncCustomer[]; unreadable: SyncCustomer[] };
+}
+
+export interface SyncReport extends Partial<CustomerReport> {
   totalProcessed: number;
   newProducts: number;
   updatedProducts: number;
@@ -42,6 +59,7 @@ export interface SyncReport {
 
 export interface SyncRun {
   id: string;
+  type: 'products' | 'customers';
   source: 'upload' | 'automatic';
   status: 'pending' | 'processing' | 'completed' | 'failed' | 'needs_approval' | 'rejected';
   createdAt: string;
