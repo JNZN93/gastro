@@ -37,15 +37,15 @@
 
             <!-- Hamburger Menu Button -->
             <button #menuButton type="button" class="hamburger-menu" [class.is-open]="showSideModal" (click)="toggleSideModal($event)"
-                    [attr.aria-label]="(showSideModal ? 'Menü schließen' : 'Menü öffnen') + (labelQueue.count() > 0 ? ' (' + labelQueue.count() + ' Etiketten zu drucken)' : '')"
+                    [attr.aria-label]="(showSideModal ? 'Menü schließen' : 'Menü öffnen') + (openTaskCount > 0 ? ' (' + openTaskText + ')' : '')"
                     [attr.aria-expanded]="showSideModal" aria-controls="header-menu">
                 <span class="hamburger-icon" aria-hidden="true">
                     <span></span>
                     <span></span>
                     <span></span>
                 </span>
-                @if (labelQueue.count() > 0 && !showSideModal) {
-                    <span class="menu-badge" aria-hidden="true">{{ labelQueue.count() > 99 ? '99+' : labelQueue.count() }}</span>
+                @if (openTaskCount > 0 && !showSideModal) {
+                    <span class="menu-badge" aria-hidden="true">{{ openTaskCount > 99 ? '99+' : openTaskCount }}</span>
                 }
             </button>
         </div>
@@ -83,8 +83,8 @@
                                (click)="onNavItemClick($event, item.route)">
                                 <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
                                 <span>{{ item.label }}</span>
-                                @if (item.badge === 'labelQueue' && labelQueue.count() > 0) {
-                                    <span class="menu-item-badge" [attr.aria-label]="labelQueue.count() + ' zu drucken'">{{ labelQueue.count() > 99 ? '99+' : labelQueue.count() }}</span>
+                                @if (badgeCount(item) > 0) {
+                                    <span class="menu-item-badge" [attr.aria-label]="badgeCount(item) + (item.badge === 'labelQueue' ? ' zu drucken' : ' zu zählen')">{{ badgeCount(item) > 99 ? '99+' : badgeCount(item) }}</span>
                                 }
                             </a>
                         }

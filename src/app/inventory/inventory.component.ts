@@ -9,6 +9,7 @@ import { trigger, transition, style, animate } from '@angular/animations';
 import { ZXingScannerComponent, ZXingScannerModule } from '@zxing/ngx-scanner';
 import { BarcodeFormat } from '@zxing/browser';
 import { PfandLink, buildPfandLinks, computeAutoPfand, isPfandArticle } from './inventory-pfand';
+import { CountRequestService } from '../services/count-request.service';
 import { readStoredRole } from '../pwa/session-role';
 import { encodeWindows1252 } from '../utils/windows-1252.util';
 import { QuantityCalculatorComponent } from './quantity-calculator/quantity-calculator.component';
@@ -164,7 +165,7 @@ export class InventoryComponent implements OnInit, OnDestroy {
     facingMode: { ideal: "environment" }
   };
 
-  constructor(private http: HttpClient, private zone: NgZone) {}
+  constructor(private http: HttpClient, private zone: NgZone, private countRequests: CountRequestService) {}
 
   @ViewChild('moreTrigger')
   set moreTrigger(element: ElementRef<HTMLElement> | undefined) {
@@ -456,6 +457,7 @@ export class InventoryComponent implements OnInit, OnDestroy {
       next: (requests) => {
         this.requestedNumbers = requests.map(request => request.article_number);
         this.requestsFailed = false;
+        this.countRequests.count.set(requests.length);
         this.refreshRequests();
       },
       error: (error) => {

@@ -15,6 +15,7 @@ import { WebPushService } from '../pwa/web-push.service';
 import { clearStoredRole, readStoredRole } from '../pwa/session-role';
 import { MatIconModule } from '@angular/material/icon';
 import { LabelQueueService } from '../services/label-queue.service';
+import { CountRequestService } from '../services/count-request.service';
 import { isStaffNavItemActive, StaffNavGroup, StaffNavItem, staffNavGroupsFor } from '../navigation/staff-nav';
 
 @Component({
@@ -61,7 +62,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
     private ngZone: NgZone,
     private http: HttpClient,
     private webPush: WebPushService,
-    public labelQueue: LabelQueueService
+    private labelQueue: LabelQueueService,
+    private countRequests: CountRequestService
   ) {
     this.loginForm = this.fb.group({
       email: ['', [Validators.required, Validators.email]],
@@ -305,6 +307,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
     this.toggleService.close(); // Menü und Warenkorb nie gleichzeitig offen
     this.showSideModal = true;
     this.labelQueue.refresh();
+    this.countRequests.refresh();
     this.ngZone.runOutsideAngular(() => this.playMenuOpen(viaKeyboard));
   }
 
@@ -315,6 +318,23 @@ export class HeaderComponent implements OnInit, OnDestroy {
       this.navGroupsCache = { role, groups: staffNavGroupsFor(role) };
     }
     return this.navGroupsCache.groups;
+  }
+
+  /** Zahl am Menü-Button: alles, was im Menü noch zu erledigen ist */
+  get openTaskCount(): number {
+    return this.labelQueue.count() + this.countRequests.count();
+  }
+
+  get openTaskText(): string {
+    return [
+      this.labelQueue.count() > 0 ? `${this.labelQueue.count()} Etiketten zu drucken` : '',
+      this.countRequests.count() > 0 ? `${this.countRequests.count()} Artikel zu zählen` : '',
+    ].filter(Boolean).join(', ');
+  }
+
+  badgeCount(item: StaffNavItem): number {
+    if (item.badge === 'labelQueue') return this.labelQueue.count();
+    return item.badge === 'countRequests' ? this.countRequests.count() : 0;
   }
 
   isNavItemActive(item: StaffNavItem): boolean {

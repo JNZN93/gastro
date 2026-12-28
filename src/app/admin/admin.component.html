@@ -107,6 +107,9 @@
           <mat-icon>warehouse</mat-icon>
         </div>
         <span>Lagerbestand / Inventur</span>
+        @if (countRequests.count() > 0) {
+          <span class="action-badge" [attr.aria-label]="countRequests.count() + ' Artikel zu zählen'">{{ countRequests.count() > 99 ? '99+' : countRequests.count() }}</span>
+        }
       </button>
 
       <button type="button" class="action-card action-employees" routerLink="/employees" *ngIf="isAdmin()">

@@ -7,8 +7,8 @@ export interface StaffNavItem {
   group: StaffNavGroupId;
   roles: StaffRole[];
   exact?: boolean;
-  /** Zähler am Eintrag: offene Etiketten (neue Artikel und Preisänderungen) */
-  badge?: 'labelQueue';
+  /** Zähler am Eintrag: offene Etiketten (neue Artikel und Preisänderungen) oder zum Zählen vorgemerkte Artikel */
+  badge?: 'labelQueue' | 'countRequests';
 }
 
 export type StaffNavGroupId = 'general' | 'orders' | 'logistics' | 'assortment' | 'team';
@@ -39,7 +39,7 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   { label: 'Bestellmonitor', route: '/picking/monitor', icon: 'tv', group: 'orders', roles: ['admin', 'employee'] },
   { label: 'Offene Rechnungen', route: '/open-invoices', icon: 'receipt', group: 'orders', roles: ['admin'] },
 
-  { label: 'Lagerbestand / Inventur', route: '/inventory', icon: 'warehouse', group: 'logistics', roles: ['admin', 'employee'] },
+  { label: 'Lagerbestand / Inventur', route: '/inventory', icon: 'warehouse', group: 'logistics', roles: ['admin', 'employee'], badge: 'countRequests' },
   { label: 'Etikettendruck', route: '/label-management', icon: 'sell', group: 'logistics', roles: ['admin', 'employee'], badge: 'labelQueue' },
   { label: 'Routenplanung', route: '/route-planning', icon: 'map', group: 'logistics', roles: ['admin', 'employee'] },
   { label: 'Geräte-Tracking', route: '/device-tracking', icon: 'location_on', group: 'logistics', roles: ['admin'] },

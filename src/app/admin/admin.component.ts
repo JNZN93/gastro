@@ -15,6 +15,7 @@ import { UploadLoadingComponent } from "../upload-loading/upload-loading.compone
 import { GlobalService } from '../global.service';
 import { ArtikelDataService } from '../artikel-data.service';
 import { LabelQueueService } from '../services/label-queue.service';
+import { CountRequestService } from '../services/count-request.service';
 import { environment } from '../../environments/environment';
 
 @Component({
@@ -72,7 +73,8 @@ export class AdminComponent implements OnInit, OnDestroy {
     private authService: AuthService,
     public globalService: GlobalService,
     private artikelService: ArtikelDataService,
-    public labelQueue: LabelQueueService
+    public labelQueue: LabelQueueService,
+    public countRequests: CountRequestService
   ) { }
 
   ngOnInit(): void {
