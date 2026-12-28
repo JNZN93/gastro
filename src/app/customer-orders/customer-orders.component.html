@@ -349,6 +349,7 @@
                       <th>Artikel</th>
                       <th>Art.-Nr.</th>
                       <th>Menge</th>
+                      <th title="Bestand laut letztem orgaMAX-Export">Soll</th>
                       <th>Preis (€)</th>
                       <th>Transfer</th>
                     </tr>
@@ -369,6 +370,7 @@
                                (blur)="validateAndUpdateQuantity(item)"
                                (keydown)="onQuantityKeyDown($event, item, i)">
                       </td>
+                      <td class="stock" [class.negative]="isOrgamaxStockNegative(item)" title="Bestand laut letztem orgaMAX-Export">{{ orgamaxStockLabel(item) }}</td>
                       <td class="customer-price">€{{ (getItemPrice(item) * item.quantity).toFixed(2) }}</td>
                       <td class="transfer-actions">
                         <div class="transfer-buttons">
@@ -422,6 +424,7 @@
                       <th>Artikel</th>
                       <th>Art.-Nr.</th>
                       <th>Menge</th>
+                      <th title="Bestand laut letztem orgaMAX-Export">Soll</th>
                       <th>Preis (€)</th>
                       <th>Aktion</th>
                     </tr>
@@ -452,6 +455,7 @@
                                (blur)="validateAndUpdateQuantity(item)"
                                (keydown)="onQuantityKeyDown($event, item, i)">
                       </td>
+                      <td class="stock" [class.negative]="isOrgamaxStockNegative(item)" title="Bestand laut letztem orgaMAX-Export">{{ orgamaxStockLabel(item) }}</td>
                       <td class="customer-price">€{{ (getItemPrice(item) * item.quantity).toFixed(2) }}</td>
                       <td class="remove-column">
                         <button mat-icon-button type="button" (click)="removeFromOrder2(i)" class="remove-btn" title="Entfernen">
@@ -1455,7 +1459,7 @@
               @for (item of orderItems; track $index) {
                 <div class="order-item-row">
                   <span class="item-quantity">{{ item.quantity }}×</span>
-                  <span class="item-name">{{ item.article_text }}</span>
+                  <span class="item-name">{{ item.article_text }} · <span class="stock" [class.negative]="isOrgamaxStockNegative(item)">Soll: {{ orgamaxStockLabel(item) }}</span></span>
                   <span class="item-total">€{{ ((item.different_price !== undefined ? item.different_price : item.sale_price) * item.quantity).toFixed(2) }}</span>
                 </div>
               }
